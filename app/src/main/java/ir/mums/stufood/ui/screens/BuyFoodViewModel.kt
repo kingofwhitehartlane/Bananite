@@ -146,6 +146,7 @@ class BuyFoodViewModel(
 
     private val _error = MutableStateFlow<ErrorEvent?>(null)
     val error: StateFlow<ErrorEvent?> = _error
+    fun clearError() { _error.value = null }
 
     private val _purchaseResult = MutableStateFlow<PurchaseResult?>(null)
     val purchaseResult: StateFlow<PurchaseResult?> = _purchaseResult
@@ -194,6 +195,7 @@ class BuyFoodViewModel(
             repo.sessionEpoch.drop(1).collect {
                 resetToggles()
                 started = false
+                _error.value = null
                 _state.update { UiState(autoIntervalMs = it.autoIntervalMs) }
             }
         }
@@ -209,6 +211,7 @@ class BuyFoodViewModel(
     fun load(force: Boolean = false) {
         if (started && !force) return
         started = true
+        _error.value = null
         _state.update { it.copy(loading = true) }
         viewModelScope.launch {
             try {
@@ -561,6 +564,7 @@ class BuyFoodViewModel(
         pickerJob?.cancel()
         pickerJob = null
         AutoSearchBridge.end()
+        _error.value = null
         _state.update {
             it.copy(
                 autoRefresh = false,

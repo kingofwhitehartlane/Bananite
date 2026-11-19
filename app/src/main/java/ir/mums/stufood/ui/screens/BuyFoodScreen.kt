@@ -109,7 +109,12 @@ fun BuyFoodScreen(
     val hapticEnabled by vm.hapticFeedbackEnabled.collectAsState()
     val haptic = rememberHapticFeedback(enabled = hapticEnabled)
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(error) { error?.let { snackbar.showSnackbar(it.message) } }
+    LaunchedEffect(error) {
+        error?.let {
+            snackbar.showSnackbar(it.message)
+            vm.clearError() // <-- ADD THIS LINE
+        }
+    }
 
     // Phone's default notification sound when food shows up.
     LaunchedEffect(Unit) {
