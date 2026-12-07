@@ -18,7 +18,8 @@ data class JalaliDate(val year: Int, val month: Int, val day: Int) : Comparable<
 /** Pure-arithmetic Gregorian <-> Jalali (Solar Hijri) conversion. No external deps. */
 object JalaliCalendar {
 
-    private val weekdayNames = listOf("شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه")
+    /** Persian weekday names, Saturday first (index 0) to Friday (index 6). */
+    val weekdayNames = listOf("شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه")
 
     /** Persian weekday name (week starts on Saturday). */
     fun weekdayName(year: Int, month: Int, day: Int): String {

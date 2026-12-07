@@ -211,6 +211,94 @@ fun JalaliDatePickerDialog(
 }
 
 /**
+ * Same wheel look as [JalaliDatePickerDialog], but for a weekly slot: weekday + hour + minute.
+ * [initialDay] counts from Saturday (0) to Friday (6). "Default" jumps back to the app's default slot.
+ */
+@Composable
+fun WeekdayTimePickerDialog(
+    initialDay: Int,
+    initialHour: Int,
+    initialMinute: Int,
+    defaultDay: Int,
+    defaultHour: Int,
+    defaultMinute: Int,
+    onConfirm: (day: Int, hour: Int, minute: Int) -> Unit,
+    onDismiss: () -> Unit,
+    haptic: (HapticType) -> Unit = {}
+) {
+    var day by remember { mutableIntStateOf(initialDay.coerceIn(0, 6)) }
+    var hour by remember { mutableIntStateOf(initialHour.coerceIn(0, 23)) }
+    var minute by remember { mutableIntStateOf(initialMinute.coerceIn(0, 59)) }
+    var resetKey by remember { mutableIntStateOf(0) } // bumped by "Default" to re-seed the wheels
+
+    // Same 3D cylinder rule as the date picker.
+    val prefs = BananiteApp.instance.userPrefs
+    val wheel3d by prefs.wheel3dEnabled.collectAsState(initial = true)
+    val disableAll by prefs.disableAllAnimations.collectAsState(initial = false)
+    val cylinder = wheel3d && !disableAll
+
+    val hours = remember { (0..23).map { String.format(java.util.Locale.US, "%02d", it) } }
+    val minutes = remember { (0..59).map { String.format(java.util.Locale.US, "%02d", it) } }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Reminder time") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    key(resetKey) {
+                        WheelPicker(
+                            items = JalaliCalendar.weekdayNames,
+                            selectedIndex = day,
+                            onSelectedIndexChange = { day = it },
+                            modifier = Modifier.weight(1.6f),
+                            cylinder = cylinder,
+                            haptic = haptic
+                        )
+                        WheelPicker(
+                            items = hours,
+                            selectedIndex = hour,
+                            onSelectedIndexChange = { hour = it },
+                            modifier = Modifier.weight(0.8f),
+                            cylinder = cylinder,
+                            haptic = haptic
+                        )
+                        WheelPicker(
+                            items = minutes,
+                            selectedIndex = minute,
+                            onSelectedIndexChange = { minute = it },
+                            modifier = Modifier.weight(0.8f),
+                            cylinder = cylinder,
+                            haptic = haptic
+                        )
+                    }
+                }
+                TextButton(
+                    onClick = {
+                        haptic(HapticType.CLICK)
+                        day = defaultDay; hour = defaultHour; minute = defaultMinute
+                        resetKey++
+                    },
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) { Text("Default") }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                haptic(HapticType.SUCCESS)
+                onConfirm(day, hour, minute)
+            }) { Text("Confirm") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+/**
  * Vertical "roller". Snaps to the nearest item; whichever item sits in the highlighted
  * middle row is the selection (reported once the scroll settles).
  * Implemented with blank spacer items above/below instead of contentPadding so

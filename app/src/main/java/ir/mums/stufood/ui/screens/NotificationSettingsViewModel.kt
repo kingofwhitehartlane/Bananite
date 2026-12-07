@@ -23,6 +23,18 @@ class NotificationSettingsViewModel(
     val foodFoundSound: StateFlow<Boolean> =
         prefs.foodFoundSound.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
+    // ---- Weekly reservation reminder ----
+    val weekReminderEnabled: StateFlow<Boolean> =
+        prefs.weekReminderEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val weekReminderDay: StateFlow<Int> =
+        prefs.weekReminderDay.stateIn(viewModelScope, SharingStarted.Eagerly, UserPrefs.DEFAULT_WEEK_REMINDER_DAY)
+    val weekReminderHour: StateFlow<Int> =
+        prefs.weekReminderHour.stateIn(viewModelScope, SharingStarted.Eagerly, UserPrefs.DEFAULT_WEEK_REMINDER_HOUR)
+    val weekReminderMinute: StateFlow<Int> =
+        prefs.weekReminderMinute.stateIn(viewModelScope, SharingStarted.Eagerly, UserPrefs.DEFAULT_WEEK_REMINDER_MINUTE)
+    val weekReminderSkipNext: StateFlow<Boolean> =
+        prefs.weekReminderSkipNext.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     val hapticFeedbackEnabled: StateFlow<Boolean> =
         prefs.hapticFeedbackEnabled.stateIn(viewModelScope, SharingStarted.Lazily, true)
 
@@ -32,4 +44,11 @@ class NotificationSettingsViewModel(
     fun setRunInBackground(on: Boolean) { viewModelScope.launch { prefs.saveRunInBackground(on) } }
     fun setLiveNotifications(on: Boolean) { viewModelScope.launch { prefs.saveLiveNotifications(on) } }
     fun setFoodFoundSound(on: Boolean) { viewModelScope.launch { prefs.saveFoodFoundSound(on) } }
+
+    // The alarm itself is re-armed by BananiteApp, which watches these values.
+    fun setWeekReminderEnabled(on: Boolean) { viewModelScope.launch { prefs.saveWeekReminderEnabled(on) } }
+    fun setWeekReminderTime(day: Int, hour: Int, minute: Int) {
+        viewModelScope.launch { prefs.saveWeekReminderTime(day, hour, minute) }
+    }
+    fun setWeekReminderSkipNext(skip: Boolean) { viewModelScope.launch { prefs.saveWeekReminderSkipNext(skip) } }
 }

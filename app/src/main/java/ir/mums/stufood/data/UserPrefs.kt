@@ -7,6 +7,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -95,6 +96,18 @@ class UserPrefs(private val context: Context) {
         private val LIVE_NOTIFICATIONS = booleanPreferencesKey("live_notifications")
         private val SETUP_PROMPT_DONE = booleanPreferencesKey("autosearch_setup_prompt_done")
         private val FOOD_FOUND_SOUND = booleanPreferencesKey("food_found_sound")
+
+        // Notifications -> Weekly reservation reminder. Default ON.
+        private val WEEK_REMINDER_ENABLED = booleanPreferencesKey("week_reminder_enabled")
+        private val WEEK_REMINDER_DAY = intPreferencesKey("week_reminder_day")       // 0 = Saturday .. 6 = Friday
+        private val WEEK_REMINDER_HOUR = intPreferencesKey("week_reminder_hour")
+        private val WEEK_REMINDER_MINUTE = intPreferencesKey("week_reminder_minute")
+        private val WEEK_REMINDER_SKIP_NEXT = booleanPreferencesKey("week_reminder_skip_next")
+
+        /** Default reminder slot: Wednesday (چهارشنبه) evening. Day index counts from Saturday. */
+        const val DEFAULT_WEEK_REMINDER_DAY = 4
+        const val DEFAULT_WEEK_REMINDER_HOUR = 20
+        const val DEFAULT_WEEK_REMINDER_MINUTE = 0
     }
 
     // -----------------------------------------------------------------------
@@ -136,6 +149,18 @@ class UserPrefs(private val context: Context) {
 
     /** Play the phone's notification sound when a new food shows up (default ON, like before). */
     val foodFoundSound: Flow<Boolean> = context.uiDataStore.data.map { it[FOOD_FOUND_SOUND] ?: true }
+
+    /** Weekly "reserve the whole week" reminder (default ON). */
+    val weekReminderEnabled: Flow<Boolean> = context.uiDataStore.data.map { it[WEEK_REMINDER_ENABLED] ?: true }
+    /** Day of the week, counted from Saturday (0) to Friday (6), same order as the Persian week. */
+    val weekReminderDay: Flow<Int> =
+        context.uiDataStore.data.map { it[WEEK_REMINDER_DAY] ?: DEFAULT_WEEK_REMINDER_DAY }
+    val weekReminderHour: Flow<Int> =
+        context.uiDataStore.data.map { it[WEEK_REMINDER_HOUR] ?: DEFAULT_WEEK_REMINDER_HOUR }
+    val weekReminderMinute: Flow<Int> =
+        context.uiDataStore.data.map { it[WEEK_REMINDER_MINUTE] ?: DEFAULT_WEEK_REMINDER_MINUTE }
+    /** The user tapped "Skip next week": the next scheduled reminder is swallowed once. */
+    val weekReminderSkipNext: Flow<Boolean> = context.uiDataStore.data.map { it[WEEK_REMINDER_SKIP_NEXT] ?: false }
 
     /** The first-time "set up background auto-search" popup was answered (or dismissed for good). */
     val setupPromptDone: Flow<Boolean> = context.uiDataStore.data.map { it[SETUP_PROMPT_DONE] ?: false }
@@ -190,6 +215,20 @@ class UserPrefs(private val context: Context) {
     suspend fun saveLiveNotifications(enabled: Boolean) { context.uiDataStore.edit { it[LIVE_NOTIFICATIONS] = enabled } }
     suspend fun saveFoodFoundSound(enabled: Boolean) { context.uiDataStore.edit { it[FOOD_FOUND_SOUND] = enabled } }
     suspend fun saveSetupPromptDone(done: Boolean) { context.uiDataStore.edit { it[SETUP_PROMPT_DONE] = done } }
+    suspend fun saveWeekReminderEnabled(enabled: Boolean) {
+        context.uiDataStore.edit {
+            it[WEEK_REMINDER_ENABLED] = enabled
+            if (!enabled) it.remove(WEEK_REMINDER_SKIP_NEXT) // a fresh start when it's turned back on
+        }
+    }
+    suspend fun saveWeekReminderTime(day: Int, hour: Int, minute: Int) {
+        context.uiDataStore.edit {
+            it[WEEK_REMINDER_DAY] = day.coerceIn(0, 6)
+            it[WEEK_REMINDER_HOUR] = hour.coerceIn(0, 23)
+            it[WEEK_REMINDER_MINUTE] = minute.coerceIn(0, 59)
+        }
+    }
+    suspend fun saveWeekReminderSkipNext(skip: Boolean) { context.uiDataStore.edit { it[WEEK_REMINDER_SKIP_NEXT] = skip } }
 
     // -----------------------------------------------------------------------
     // RESET TO DEFAULTS (Preserves credentials, clears UI prefs)
@@ -213,6 +252,11 @@ class UserPrefs(private val context: Context) {
             prefs.remove(LIVE_NOTIFICATIONS)
             prefs.remove(SETUP_PROMPT_DONE)
             prefs.remove(FOOD_FOUND_SOUND)
+            prefs.remove(WEEK_REMINDER_ENABLED)
+            prefs.remove(WEEK_REMINDER_DAY)
+            prefs.remove(WEEK_REMINDER_HOUR)
+            prefs.remove(WEEK_REMINDER_MINUTE)
+            prefs.remove(WEEK_REMINDER_SKIP_NEXT)
             // Intentionally NOT removing HAPTIC_ENABLED so the master switch remains accessible
         }
     }
@@ -238,13 +282,18 @@ class UserPrefs(private val context: Context) {
         }
     }
 
-    /** Notifications sub-menu: background run, live notifications, setup prompt, food-found sound. */
+    /** Notifications sub-menu: background run, live notifications, setup prompt, food-found sound, weekly reminder. */
     suspend fun resetNotificationSettings() {
         context.uiDataStore.edit { prefs ->
             prefs.remove(RUN_IN_BACKGROUND)
             prefs.remove(LIVE_NOTIFICATIONS)
             prefs.remove(SETUP_PROMPT_DONE)
             prefs.remove(FOOD_FOUND_SOUND)
+            prefs.remove(WEEK_REMINDER_ENABLED)
+            prefs.remove(WEEK_REMINDER_DAY)
+            prefs.remove(WEEK_REMINDER_HOUR)
+            prefs.remove(WEEK_REMINDER_MINUTE)
+            prefs.remove(WEEK_REMINDER_SKIP_NEXT)
         }
     }
 

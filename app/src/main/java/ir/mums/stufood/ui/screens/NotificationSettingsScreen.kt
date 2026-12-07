@@ -1,5 +1,6 @@
 package ir.mums.stufood.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,8 +13,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,7 +33,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -40,11 +45,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.mums.stufood.service.LiveSupport
+import ir.mums.stufood.data.UserPrefs
 import ir.mums.stufood.ui.components.HapticType
+import ir.mums.stufood.ui.components.MultiScriptText
+import ir.mums.stufood.ui.components.WeekdayTimePickerDialog
 import ir.mums.stufood.ui.components.NotificationSetup
 import ir.mums.stufood.ui.components.rememberHapticFeedback
 import ir.mums.stufood.ui.components.rememberNotificationSetup
 import ir.mums.stufood.util.AppLinks
+import ir.mums.stufood.util.JalaliCalendar
+import java.util.Locale
 
 /**
  * Settings > Notifications. One section for now ("Buy food"); more sections can be added below it.
@@ -59,6 +69,12 @@ fun NotificationSettingsScreen(
     val background by vm.runInBackground.collectAsState()
     val liveSaved by vm.liveNotifications.collectAsState()
     val sound by vm.foodFoundSound.collectAsState()
+    val weekEnabled by vm.weekReminderEnabled.collectAsState()
+    val weekDay by vm.weekReminderDay.collectAsState()
+    val weekHour by vm.weekReminderHour.collectAsState()
+    val weekMinute by vm.weekReminderMinute.collectAsState()
+    val weekSkipNext by vm.weekReminderSkipNext.collectAsState()
+    var showWeekPicker by remember { mutableStateOf(false) }
     val hapticEnabled by vm.hapticFeedbackEnabled.collectAsState()
     val haptic = rememberHapticFeedback(enabled = hapticEnabled)
     val setup = rememberNotificationSetup()
@@ -172,6 +188,92 @@ fun NotificationSettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp)
+            )
+
+            // ---- Section: Weekly reservation ----
+            Text(
+                "Weekly reservation",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp)
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                ToggleRow(
+                    icon = Icons.Default.EventAvailable,
+                    title = "Reservation reminder",
+                    subtitle = "A weekly reminder to reserve food for the whole week.",
+                    checked = weekEnabled,
+                    onCheckedChange = { on ->
+                        haptic(HapticType.TICK)
+                        vm.setWeekReminderEnabled(on)
+                        if (on) setup.run(background = false, live = false) // asks for the permission if missing
+                    }
+                )
+                if (weekEnabled) {
+                    if (!setup.notificationsGranted) {
+                        StatusLine("Notification permission is off, so the reminder can't show.", "Allow") {
+                            setup.run(background = false, live = false)
+                        }
+                    }
+                    Divider()
+                    ValueRow(
+                        icon = Icons.Default.Schedule,
+                        title = "Remind me on",
+                        value = JalaliCalendar.weekdayNames[weekDay.coerceIn(0, 6)] +
+                            String.format(Locale.US, " · %02d:%02d", weekHour, weekMinute),
+                        onClick = { haptic(HapticType.CLICK); showWeekPicker = true }
+                    )
+                    if (weekSkipNext) {
+                        InfoLine("Next week's reminder is skipped. The next one comes in 2 weeks.")
+                        TextButton(
+                            onClick = { haptic(HapticType.CLICK); vm.setWeekReminderSkipNext(false) },
+                            modifier = Modifier.padding(start = 48.dp)
+                        ) { Text("Undo skip") }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showWeekPicker) {
+        WeekdayTimePickerDialog(
+            initialDay = weekDay,
+            initialHour = weekHour,
+            initialMinute = weekMinute,
+            defaultDay = UserPrefs.DEFAULT_WEEK_REMINDER_DAY,
+            defaultHour = UserPrefs.DEFAULT_WEEK_REMINDER_HOUR,
+            defaultMinute = UserPrefs.DEFAULT_WEEK_REMINDER_MINUTE,
+            onConfirm = { d, h, m ->
+                vm.setWeekReminderTime(d, h, m)
+                showWeekPicker = false
+            },
+            onDismiss = { showWeekPicker = false },
+            haptic = haptic
+        )
+    }
+}
+
+@Composable
+private fun ValueRow(icon: ImageVector, title: String, value: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            MultiScriptText(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

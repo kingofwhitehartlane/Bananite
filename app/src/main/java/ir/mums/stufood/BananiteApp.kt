@@ -4,6 +4,13 @@ import android.app.Application
 import ir.mums.stufood.data.InMemoryCookieJar
 import ir.mums.stufood.data.StufoodRepository
 import ir.mums.stufood.data.UserPrefs
+import ir.mums.stufood.service.WeeklyReminder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 /**
  * Application-wide singletons. We keep one Repository + one CookieJar for the whole
@@ -16,9 +23,27 @@ class BananiteApp : Application() {
     val userPrefs by lazy { UserPrefs(this) }
     val updateManager by lazy { ir.mums.stufood.data.UpdateManager(this, userPrefs) }
 
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     override fun onCreate() {
         super.onCreate()
         instance = this
+
+        // Keep the weekly reservation reminder's alarm in sync with the settings. Runs once at
+        // startup and again whenever the toggle / day / time change (including resets to default).
+        WeeklyReminder.ensureChannel(this)
+        appScope.launch {
+            combine(
+                userPrefs.weekReminderEnabled,
+                userPrefs.weekReminderDay,
+                userPrefs.weekReminderHour,
+                userPrefs.weekReminderMinute
+            ) { enabled, day, hour, minute -> listOf(enabled, day, hour, minute) }
+                .distinctUntilChanged()
+                .collect { (enabled, day, hour, minute) ->
+                    WeeklyReminder.apply(this@BananiteApp, enabled as Boolean, day as Int, hour as Int, minute as Int)
+                }
+        }
     }
 
     companion object {
