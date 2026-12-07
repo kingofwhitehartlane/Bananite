@@ -211,6 +211,7 @@ class BuyFoodViewModel(
 
     private var autoJob: Job? = null
     private var pickerJob: Job? = null
+    private var autoBuyCatchUpPending = false
 
     // ------------------------------------------------------------------
     // Loading
@@ -331,16 +332,6 @@ class BuyFoodViewModel(
         AutoSearchBridge.onResult(false, null, null, SESSION_MSG)
     }
 
-    /** True when the "available to purchase" list gained at least one item vs. before this search. */
-    private fun hasNewFood(
-        previous: StufoodRepository.BuyFoodPage,
-        updated: StufoodRepository.BuyFoodPage
-    ): Boolean {
-        val before = previous.availableFoods.groupingBy(::foodKey).eachCount()
-        val after = updated.availableFoods.groupingBy(::foodKey).eachCount()
-        return after.any { (k, n) -> n > (before[k] ?: 0) }
-    }
-
     /** Foods in [updated] that were not in [previous] (multiset difference). */
     private fun newFoods(
         previous: StufoodRepository.BuyFoodPage,
@@ -354,8 +345,7 @@ class BuyFoodViewModel(
     }
 
     /**
-     * Runs after every search. Only reacts to food that is NEW compared with what was
-     * listed before this search — never to food that was already there.
+     * Runs after every search. Only reacts to food that is NEW compared with what was listed before this search.
      *
      *  1. Rings the notification sound (if sound is on).
      *  2. Stops auto-search, so the Buy buttons aren't disabled by a running search.
@@ -366,6 +356,7 @@ class BuyFoodViewModel(
         updated: StufoodRepository.BuyFoodPage
     ) {
         val s = _state.value
+
         val picks = if (s.autoBuy) s.foodPicker.foods else emptyList()
         val filterOn = picks.isNotEmpty()
         val candidates = picks.map { FoodMatcher.Candidate(it.name, it.priceRial) }
@@ -379,31 +370,56 @@ class BuyFoodViewModel(
         }
 
         var fresh = newFoods(previous, updated)
-        if (filterOn) fresh = fresh.filter { rankOf(it) != null } // others: no sound, no stop, no buy
-        if (fresh.isEmpty()) return
+        if (filterOn) fresh = fresh.filter { rankOf(it) != null }
 
-        if (s.autoRefresh && foodFoundSound.value) _foodAvailable.tryEmit(Unit)
+        // Nothing new and no catch-up armed → nothing to do. Bail out BEFORE
+        // computing `buyable`, so quiet auto cycles skip the fuzzy matching.
+        if (fresh.isEmpty() && !(s.autoBuy && autoBuyCatchUpPending)) return
 
-        // Keep the live notification session: it ends with a result (found / bought / failed).
-        if (s.autoRefresh) stopAutoRefresh(endSession = false)
-
+        // Choose the food to buy if Auto-buy is enabled.
+        // This is now calculated BEFORE the early return, so already-listed foods
+        // can still be bought when Auto-buy was armed late.
         val buyable = when {
             !s.autoBuy -> null
-            // Several wanted foods can be on sale at once (e.g. at 12:00): take the one
-            // highest in the user's list.
+
             filterOn -> updated.availableFoods
                 .filter { it.receive != null && rankOf(it) != null }
                 .minByOrNull { rankOf(it)!! }
+
             else -> updated.availableFoods.firstOrNull { it.receive != null }
         }
+
+        // Normal case: a genuinely new food appeared.
+        // Catch-up case: Auto-buy was enabled after foods were already found,
+        // so allow buying one already-listed food once.
+        val catchUpWithAlreadyFound = autoBuyCatchUpPending && buyable != null
+
+        if (fresh.isEmpty() && !catchUpWithAlreadyFound) return
+
+        // One-shot: do not keep trying to buy the same old rows forever.
+        if (catchUpWithAlreadyFound) {
+            autoBuyCatchUpPending = false
+        }
+
+        // Only make the "food found" sound for genuinely new foods.
+        if (fresh.isNotEmpty() && s.autoRefresh && foodFoundSound.value) {
+            _foodAvailable.tryEmit(Unit)
+        }
+
+        // Stop auto-search before buying, same as the existing behavior.
+        if (s.autoRefresh) {
+            stopAutoRefresh(endSession = false)
+        }
+
         if (buyable != null) {
             AutoSearchBridge.onBuying(buyable.food, selfName = buyable.self)
             receive(buyable)
-        } else {
+        } else if (fresh.isNotEmpty()) {
             val first = fresh.first()
             AutoSearchBridge.onFound(first.food, selfName = first.self)
         }
     }
+
     // ------------------------------------------------------------------
     // Toggles
     // ------------------------------------------------------------------
@@ -485,6 +501,11 @@ class BuyFoodViewModel(
     fun setAutoBuy(enabled: Boolean) {
         _state.update { it.copy(autoBuy = enabled) }
         AutoSearchBridge.setAutoBuy(enabled)
+
+        // If foods are already on screen when Auto-buy is armed, allow the next
+        // search to buy them once. Without this, already-found foods are ignored
+        // because handleNewFood() only reacts to newly appeared rows.
+        autoBuyCatchUpPending = enabled
     }
 
     fun loadAutoBuyFoods(force: Boolean = false) {
@@ -568,6 +589,7 @@ class BuyFoodViewModel(
 
     /** Called on entering/leaving the screen: all toggles always start OFF. */
     fun resetToggles() {
+        autoBuyCatchUpPending = false
         autoJob?.cancel()
         autoJob = null
         pickerJob?.cancel()
