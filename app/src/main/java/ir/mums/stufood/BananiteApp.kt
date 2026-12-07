@@ -12,7 +12,7 @@ import ir.mums.stufood.data.UserPrefs
 class BananiteApp : Application() {
 
     val cookieJar by lazy { InMemoryCookieJar() }
-    val repository by lazy { StufoodRepository(cookieJar) }
+    val repository by lazy { StufoodRepository(cookieJar, this) }
     val userPrefs by lazy { UserPrefs(this) }
     val updateManager by lazy { ir.mums.stufood.data.UpdateManager(this, userPrefs) }
 
