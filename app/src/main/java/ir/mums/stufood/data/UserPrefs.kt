@@ -23,7 +23,7 @@ import java.security.GeneralSecurityException
 private val Context.uiDataStore: DataStore<Preferences> by preferencesDataStore(name = "ui_prefs")
 
 class UserPrefs(private val context: Context) {
-    
+
     // 2. Encrypted SharedPreferences for SENSITIVE credentials
     // Backed by Android Keystore (AES256-GCM). Keys are hardware-bound and NOT backed up.
     private val securePrefs: SharedPreferences = createSecurePrefs()
@@ -100,6 +100,7 @@ class UserPrefs(private val context: Context) {
     // -----------------------------------------------------------------------
     // SENSITIVE CREDENTIALS (Encrypted, wrapped in StateFlow to match old API)
     // -----------------------------------------------------------------------
+
     private val _username = MutableStateFlow(securePrefs.getString(KEY_USERNAME, "") ?: "")
     val username: Flow<String> = _username.asStateFlow()
 
@@ -114,10 +115,10 @@ class UserPrefs(private val context: Context) {
     // -----------------------------------------------------------------------
     // NON-SENSITIVE UI SETTINGS (Standard DataStore)
     // -----------------------------------------------------------------------
+
     val animationType: Flow<String> = context.uiDataStore.data.map { it[ANIMATION_TYPE] ?: "smooth" }
     val bounciness: Flow<String> = context.uiDataStore.data.map { it[BOUNCINESS] ?: "medium" }
     val creditTransitionType: Flow<String> = context.uiDataStore.data.map { it[CREDIT_TRANSITION] ?: "fade" }
-    
     val themeMode: Flow<String> = context.uiDataStore.data.map { it[THEME_MODE] ?: "system" }
     val pureBlack: Flow<Boolean> = context.uiDataStore.data.map { it[PURE_BLACK] ?: false }
     val colorScheme: Flow<String> = context.uiDataStore.data.map { it[COLOR_SCHEME] ?: "dynamic" }
@@ -129,12 +130,16 @@ class UserPrefs(private val context: Context) {
 
     /** Keep auto-search alive with the screen off / app in the background (foreground service). */
     val runInBackground: Flow<Boolean> = context.uiDataStore.data.map { it[RUN_IN_BACKGROUND] ?: false }
+
     /** Live status notification (Android 16 Live Updates: lock screen, status chip, Now Bar, Super Island). */
     val liveNotifications: Flow<Boolean> = context.uiDataStore.data.map { it[LIVE_NOTIFICATIONS] ?: false }
+
     /** Play the phone's notification sound when a new food shows up (default ON, like before). */
     val foodFoundSound: Flow<Boolean> = context.uiDataStore.data.map { it[FOOD_FOUND_SOUND] ?: true }
+
     /** The first-time "set up background auto-search" popup was answered (or dismissed for good). */
     val setupPromptDone: Flow<Boolean> = context.uiDataStore.data.map { it[SETUP_PROMPT_DONE] ?: false }
+
     /** Buy Food auto-search interval (ms). Only the interval is saved — never the toggles. */
     val autoSearchIntervalMs: Flow<Long> =
         context.uiDataStore.data.map { it[AUTO_SEARCH_INTERVAL] ?: DEFAULT_AUTO_SEARCH_INTERVAL_MS }
@@ -142,11 +147,12 @@ class UserPrefs(private val context: Context) {
     // -----------------------------------------------------------------------
     // SAVE METHODS
     // -----------------------------------------------------------------------
+
     /**
-    * Saves credentials only when [remember] is true. When it's false we deliberately
-    * do NOT touch what's already stored — logging in once without the checkbox must
-    * not erase a previously remembered login.
-    */
+     * Saves credentials only when [remember] is true. When it's false we deliberately
+     * do NOT touch what's already stored — logging in once without the checkbox must
+     * not erase a previously remembered login.
+     */
     suspend fun saveCredentials(username: String, password: String, remember: Boolean) {
         if (!remember) return
         securePrefs.edit().apply {
@@ -170,7 +176,6 @@ class UserPrefs(private val context: Context) {
     suspend fun saveAnimationType(type: String) { context.uiDataStore.edit { it[ANIMATION_TYPE] = type } }
     suspend fun saveBounciness(level: String) { context.uiDataStore.edit { it[BOUNCINESS] = level } }
     suspend fun saveCreditTransitionType(type: String) { context.uiDataStore.edit { it[CREDIT_TRANSITION] = type } }
-    
     suspend fun saveThemeMode(mode: String) { context.uiDataStore.edit { it[THEME_MODE] = mode } }
     suspend fun savePureBlack(enabled: Boolean) { context.uiDataStore.edit { it[PURE_BLACK] = enabled } }
     suspend fun saveColorScheme(scheme: String) { context.uiDataStore.edit { it[COLOR_SCHEME] = scheme } }
@@ -189,6 +194,7 @@ class UserPrefs(private val context: Context) {
     // -----------------------------------------------------------------------
     // RESET TO DEFAULTS (Preserves credentials, clears UI prefs)
     // -----------------------------------------------------------------------
+
     suspend fun resetToDefaults() {
         context.uiDataStore.edit { prefs ->
             prefs.remove(ANIMATION_TYPE)
@@ -210,5 +216,54 @@ class UserPrefs(private val context: Context) {
             // Intentionally NOT removing HAPTIC_ENABLED so the master switch remains accessible
         }
     }
-}
 
+    // -----------------------------------------------------------------------
+    // PER-SECTION RESETS (long-press on the Settings reset button)
+    //
+    // Each one only touches the keys owned by that settings sub-menu, so the
+    // options stay independent of each other and of the full reset above.
+    // Like resetToDefaults(), none of them touch credentials or HAPTIC_ENABLED
+    // (the haptic master switch lives on the main Settings page, not a sub-menu).
+    // AUTO_SEARCH_INTERVAL belongs to the Buy Food screen, not a settings
+    // sub-menu, so it is only cleared by the full reset.
+    // -----------------------------------------------------------------------
+
+    /** Theme & Color sub-menu: theme mode, OLED pure black, palette, Persian font. */
+    suspend fun resetThemeSettings() {
+        context.uiDataStore.edit { prefs ->
+            prefs.remove(THEME_MODE)
+            prefs.remove(PURE_BLACK)
+            prefs.remove(COLOR_SCHEME)
+            prefs.remove(PERSIAN_FONT)
+        }
+    }
+
+    /** Notifications sub-menu: background run, live notifications, setup prompt, food-found sound. */
+    suspend fun resetNotificationSettings() {
+        context.uiDataStore.edit { prefs ->
+            prefs.remove(RUN_IN_BACKGROUND)
+            prefs.remove(LIVE_NOTIFICATIONS)
+            prefs.remove(SETUP_PROMPT_DONE)
+            prefs.remove(FOOD_FOUND_SOUND)
+        }
+    }
+
+    /** Animations sub-menu: welcome name, animation type, bounciness, credit transition, 3D wheels. */
+    suspend fun resetAnimationSettings() {
+        context.uiDataStore.edit { prefs ->
+            prefs.remove(ANIMATION_TYPE)
+            prefs.remove(BOUNCINESS)
+            prefs.remove(CREDIT_TRANSITION)
+            prefs.remove(WELCOME_NAME_ENABLED)
+            prefs.remove(DISABLE_ALL_ANIMATIONS)
+            prefs.remove(WHEEL_3D)
+        }
+    }
+
+    /** Releases & Issues sub-menu: automatic update checking. */
+    suspend fun resetUpdateSettings() {
+        context.uiDataStore.edit { prefs ->
+            prefs.remove(AUTO_UPDATE)
+        }
+    }
+}

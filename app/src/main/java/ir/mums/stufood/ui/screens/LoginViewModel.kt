@@ -11,7 +11,6 @@ import ir.mums.stufood.data.StufoodRepository
 import ir.mums.stufood.data.UserPrefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
@@ -19,6 +18,7 @@ import kotlinx.coroutines.Job
 
 private const val TAG = "LoginViewModel"
 private const val FRIENDLY_NETWORK_ERROR = "Couldn't reach the server. Check your connection and try again."
+
 data class LoginError(val message: String, val id: Long = System.nanoTime())
 
 /**
@@ -61,21 +61,20 @@ class LoginViewModel(
 
     private val _errorMessage = MutableStateFlow<LoginError?>(null)
     val errorMessage: StateFlow<LoginError?> = _errorMessage
+
     private fun fail(msg: String) { _errorMessage.value = LoginError(msg) }
 
     private var loadJob: Job? = null
 
     init {
-        // Pre-fill from saved prefs (once). The actual login-page/captcha fetch is
-        // triggered by the screen itself — see the class doc comment above.
-        viewModelScope.launch {
-            val savedUser = prefs.username.first()
-            val savedPass = prefs.password.first()
-            val savedRemember = prefs.rememberMe.first()
-            _username.value = savedUser
-            _password.value = savedPass
-            _rememberMe.value = savedRemember
-        }
+        // Pre-fill from the saved login — and keep following it. This ViewModel is
+        // activity-scoped, so it outlives a visit to Settings: "Forget saved login"
+        // (long-press the reset button) clears these flows, and the fields must
+        // empty here too, not just on the next cold start. The flows only change
+        // on save/clear, never while the user is typing, so edits are safe.
+        viewModelScope.launch { prefs.username.collect { _username.value = it } }
+        viewModelScope.launch { prefs.password.collect { _password.value = it } }
+        viewModelScope.launch { prefs.rememberMe.collect { _rememberMe.value = it } }
     }
 
     fun updateUsername(v: String) { _username.value = v }
@@ -127,12 +126,10 @@ class LoginViewModel(
         val user = _username.value.trim()
         val pass = _password.value
         val cap = _captcha.value.trim()
-
         if (user.isEmpty() || pass.isEmpty() || cap.isEmpty()) {
             fail("All fields are required.")
             return
         }
-
         _uiState.value = LoginUiState.Submitting
         viewModelScope.launch {
             try {
@@ -141,10 +138,8 @@ class LoginViewModel(
                         prefs.saveCredentials(user, pass, _rememberMe.value)
                         _errorMessage.value = null
                         _captcha.value = ""
-
                         runCatching { repo.fetchStudentFullName() }
                             .onFailure { t -> Log.e(TAG, "Failed to pre-fetch student name after login", t) }
-
                         _uiState.value = LoginUiState.Success
                         onLoggedIn()
                     }

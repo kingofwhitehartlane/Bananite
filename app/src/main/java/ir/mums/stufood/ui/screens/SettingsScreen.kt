@@ -2,29 +2,30 @@ package ir.mums.stufood.ui.screens
 
 import android.content.Intent
 import android.net.Uri
-import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.mums.stufood.BuildConfig
@@ -34,8 +35,9 @@ import ir.mums.stufood.ui.navigation.Screen
 import ir.mums.stufood.ui.components.HapticType
 import ir.mums.stufood.ui.components.hapticClickable
 import ir.mums.stufood.ui.components.rememberHapticFeedback
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun SettingsScreen(
     onNavigate: (Screen) -> Unit,
@@ -43,14 +45,20 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val view = LocalView.current // Used for the Master Switch Bypass
-    
-val hapticEnabled by vm.hapticFeedbackEnabled.collectAsState(initial = true)
-val haptic = rememberHapticFeedback(enabled = hapticEnabled)
+    val hapticEnabled by vm.hapticFeedbackEnabled.collectAsState(initial = true)
+    val haptic = rememberHapticFeedback(enabled = hapticEnabled)
+    val hasSavedLogin by vm.hasSavedLogin.collectAsState()
+    val scope = rememberCoroutineScope()
+    val snackbarHost = remember { SnackbarHostState() }
 
     // Destructive action — guarded by a confirm dialog, same pattern used for
     // cancel-reservation / cancel-exchange on the Reservation screen, rather than
     // firing immediately on tap.
     var showResetConfirm by remember { mutableStateOf(false) }
+    // Long-press on the reset button: extra options (forget login / per-section resets).
+    var showResetOptions by remember { mutableStateOf(false) }
+    // Second-step confirmation for the destructive "forget saved login" option.
+    var showForgetConfirm by remember { mutableStateOf(false) }
 
     if (showResetConfirm) {
         AlertDialog(
@@ -74,14 +82,74 @@ val haptic = rememberHapticFeedback(enabled = hapticEnabled)
         )
     }
 
+    // ---- Long-press options: forget the saved login, or reset one section ----
+    if (showResetOptions) {
+        ResetOptionsDialog(
+            hasSavedLogin = hasSavedLogin,
+            haptic = haptic,
+            onForgetLogin = {
+                showResetOptions = false
+                showForgetConfirm = true
+            },
+            onResetSection = { section ->
+                when (section) {
+                    ResetSection.THEME -> vm.resetThemeSettings()
+                    ResetSection.NOTIFICATIONS -> vm.resetNotificationSettings()
+                    ResetSection.ANIMATIONS -> vm.resetAnimationSettings()
+                    ResetSection.UPDATES -> vm.resetUpdateSettings()
+                }
+            },
+            onDismiss = { showResetOptions = false }
+        )
+    }
+
+    // ---- Confirm before wiping the remembered credentials ----
+    if (showForgetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showForgetConfirm = false },
+            icon = {
+                Icon(
+                    Icons.Default.PersonOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Forget saved login?") },
+            text = {
+                Text(
+                    "The student ID and password remembered on this device will be deleted, " +
+                        "so the login screen starts empty next time.\n\n" +
+                        "Your current session stays signed in — use Logout on the home screen to end it."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        haptic(HapticType.HEAVY)
+                        vm.forgetSavedLogin()
+                        showForgetConfirm = false
+                        scope.launch { snackbarHost.showSnackbar("Saved login removed from this device") }
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) { Text("Forget login", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    haptic(HapticType.CLICK)
+                    showForgetConfirm = false
+                }) { Text("Cancel") }
+            }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Settings") },
                 navigationIcon = {
-                    IconButton(onClick = { 
+                    IconButton(onClick = {
                         haptic(HapticType.CLICK) // Respects the toggle
-                        onNavigate(Screen.Home) 
+                        onNavigate(Screen.Home)
                     }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
@@ -90,7 +158,8 @@ val haptic = rememberHapticFeedback(enabled = hapticEnabled)
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbarHost) }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -111,7 +180,10 @@ val haptic = rememberHapticFeedback(enabled = hapticEnabled)
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/kingofwhitehartlane/Bananite"))
+                            val intent = Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://github.com/kingofwhitehartlane/Bananite")
+                            )
                             context.startActivity(intent)
                         }
                         .padding(vertical = 16.dp),
@@ -194,25 +266,225 @@ val haptic = rememberHapticFeedback(enabled = hapticEnabled)
             }
 
             // ---- Pinned at the bottom, outside the scroll area ----
-            Button(
-                onClick = {
-                    haptic(HapticType.CLICK)
-                    showResetConfirm = true
-                },
+            // Tap = the original "reset everything" confirm dialog (unchanged).
+            // Long-press = the extra options dialog (forget login / per-section resets).
+            // Built as a Surface + combinedClickable (the same pattern as the Buy Food
+            // circle toggles) so both gestures work reliably with a single ripple,
+            // while keeping the exact filled-button look.
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer
-                )
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp)
+                    .defaultMinSize(minWidth = 58.dp, minHeight = 40.dp)
+                    .clip(ButtonDefaults.shape)
+                    .combinedClickable(
+                        role = Role.Button,
+                        onClickLabel = "Reset all settings",
+                        onLongClickLabel = "More reset options",
+                        onClick = {
+                            haptic(HapticType.CLICK)
+                            showResetConfirm = true
+                        },
+                        onLongClick = {
+                            haptic(HapticType.HEAVY)
+                            showResetOptions = true
+                        }
+                    ),
+                shape = ButtonDefaults.shape,
+                color = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer
             ) {
-                Icon(Icons.Default.RestartAlt, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Reset All Settings to Default")
+                Row(
+                    modifier = Modifier.padding(ButtonDefaults.ContentPadding),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.RestartAlt, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Reset All Settings to Default")
+                    Spacer(Modifier.width(6.dp))
+                    // Small "hold me" hint: long-press opens the extra reset options.
+                    Icon(
+                        Icons.Default.TouchApp,
+                        contentDescription = "Hold for more reset options",
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.65f)
+                    )
+                }
             }
+            Text(
+                "Tap to reset everything · Hold for single-section resets & saved login",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+            )
         }
     }
+}
+
+/** The settings sub-menus that can be reset individually from the long-press dialog. */
+private enum class ResetSection(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector
+) {
+    THEME(
+        "Theme & Color",
+        "Theme mode, OLED black, palette and Persian font",
+        Icons.Default.Palette
+    ),
+    NOTIFICATIONS(
+        "Notifications",
+        "Background run, live notifications and food-found sound",
+        Icons.Default.Notifications
+    ),
+    ANIMATIONS(
+        "Animations",
+        "Welcome name, bounciness, credit transition and 3D wheels",
+        Icons.Default.Animation
+    ),
+    UPDATES(
+        "Releases & Issues",
+        "Automatic update checking",
+        Icons.Default.NewReleases
+    )
+}
+
+/**
+ * Long-press dialog on the reset button. The destructive "forget saved login"
+ * option sits on top in bold error colours; below it, each settings sub-menu can
+ * be reset on its own. Section resets apply immediately and show a check so the
+ * user can reset several in one go; the dialog stays open until "Done".
+ */
+@Composable
+private fun ResetOptionsDialog(
+    hasSavedLogin: Boolean,
+    haptic: (HapticType) -> Unit,
+    onForgetLogin: () -> Unit,
+    onResetSection: (ResetSection) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val resetDone = remember { mutableStateMapOf<ResetSection, Boolean>() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Default.RestartAlt, contentDescription = null) },
+        title = { Text("Reset options") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "These are separate from the normal reset — tapping the button still " +
+                        "resets all settings and keeps your login.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                // ---- Forget saved login: bold, danger-coloured, always on top ----
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .alpha(if (hasSavedLogin) 1f else 0.5f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.errorContainer)
+                        .clickable(enabled = hasSavedLogin) {
+                            haptic(HapticType.HEAVY)
+                            onForgetLogin()
+                        }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        Icons.Default.PersonOff,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Forget saved login",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        Text(
+                            if (hasSavedLogin) "Delete the remembered student ID & password"
+                            else "No login is saved on this device",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                    if (hasSavedLogin) {
+                        Icon(
+                            Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Reset one section",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+
+                // ---- Per-section resets ----
+                ResetSection.entries.forEach { section ->
+                    val done = resetDone[section] == true
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                haptic(if (done) HapticType.TICK else HapticType.SUCCESS)
+                                onResetSection(section)
+                                resetDone[section] = true
+                            }
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            section.icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(section.title, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                if (done) "Back to defaults" else section.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (done) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (done) {
+                            Icon(
+                                Icons.Default.CheckCircle,
+                                contentDescription = "Reset done",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                haptic(HapticType.CLICK)
+                onDismiss()
+            }) { Text("Done") }
+        }
+    )
 }
 
 @Composable
@@ -248,8 +520,8 @@ private fun SubMenuItem(
             .fillMaxWidth()
             // Pass the state into the custom modifier
             .hapticClickable(
-                type = HapticType.CLICK, 
-                hapticsEnabled = hapticEnabled, 
+                type = HapticType.CLICK,
+                hapticsEnabled = hapticEnabled,
                 onClick = onClick
             )
             .padding(16.dp),
@@ -273,5 +545,3 @@ private fun SubMenuItem(
         )
     }
 }
-
-

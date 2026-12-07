@@ -6,16 +6,19 @@ import ir.mums.stufood.BananiteApp
 import ir.mums.stufood.data.AppLogs
 import ir.mums.stufood.data.UserPrefs
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class SettingsViewModel(
     private val prefs: UserPrefs = BananiteApp.instance.userPrefs
 ) : ViewModel() {
+
     val animationType = prefs.animationType
     val bounciness = prefs.bounciness
     val creditTransitionType = prefs.creditTransitionType
-    
     val themeMode = prefs.themeMode
     val pureBlack = prefs.pureBlack
     val colorScheme = prefs.colorScheme
@@ -34,16 +37,15 @@ class SettingsViewModel(
     fun setAnimationType(type: String) { viewModelScope.launch { prefs.saveAnimationType(type) } }
     fun setBounciness(level: String) { viewModelScope.launch { prefs.saveBounciness(level) } }
     fun setCreditTransitionType(type: String) { viewModelScope.launch { prefs.saveCreditTransitionType(type) } }
-    
+
     // NEW SETTERS
     fun setThemeMode(mode: String) { viewModelScope.launch { prefs.saveThemeMode(mode) } }
     fun setPureBlack(enabled: Boolean) { viewModelScope.launch { prefs.savePureBlack(enabled) } }
     fun setColorScheme(scheme: String) { viewModelScope.launch { prefs.saveColorScheme(scheme) } }
     fun setWelcomeNameEnabled(enabled: Boolean) { viewModelScope.launch { prefs.saveWelcomeNameEnabled(enabled) } }
     fun setDisableAllAnimations(disabled: Boolean) { viewModelScope.launch { prefs.saveDisableAllAnimations(disabled) } }
-
-    fun setHapticFeedbackEnabled(enabled: Boolean) { 
-        viewModelScope.launch { prefs.saveHapticFeedbackEnabled(enabled) } 
+    fun setHapticFeedbackEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefs.saveHapticFeedbackEnabled(enabled) }
     }
 
     val autoUpdateEnabled = prefs.autoUpdateEnabled
@@ -67,6 +69,27 @@ class SettingsViewModel(
     fun resetToDefaults() {
         viewModelScope.launch { prefs.resetToDefaults() }
     }
+
+    // -----------------------------------------------------------------------
+    // LONG-PRESS RESET OPTIONS (Settings reset button)
+    // -----------------------------------------------------------------------
+
+    /** True while a student ID / password is actually remembered on this device. */
+    val hasSavedLogin: StateFlow<Boolean> =
+        prefs.username.map { it.isNotBlank() }
+            .stateIn(viewModelScope, SharingStarted.Lazily, false)
+
+    /**
+     * Forgets the remembered login (the previously unused [UserPrefs.clearCredentials]).
+     * Only wipes the stored credentials — the current in-memory session stays signed
+     * in until the user logs out from the home screen.
+     */
+    fun forgetSavedLogin() {
+        prefs.clearCredentials()
+    }
+
+    fun resetThemeSettings() { viewModelScope.launch { prefs.resetThemeSettings() } }
+    fun resetNotificationSettings() { viewModelScope.launch { prefs.resetNotificationSettings() } }
+    fun resetAnimationSettings() { viewModelScope.launch { prefs.resetAnimationSettings() } }
+    fun resetUpdateSettings() { viewModelScope.launch { prefs.resetUpdateSettings() } }
 }
-
-
