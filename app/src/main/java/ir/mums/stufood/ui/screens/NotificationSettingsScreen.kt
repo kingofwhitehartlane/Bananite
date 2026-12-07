@@ -53,18 +53,17 @@ import ir.mums.stufood.util.AppLinks
 @Composable
 fun NotificationSettingsScreen(
     onBack: () -> Unit,
-    vm: SettingsViewModel = viewModel()
+    vm: NotificationSettingsViewModel = viewModel()
 ) {
     val context = LocalContext.current
-    val background by vm.runInBackground.collectAsState(initial = false)
-    val liveSaved by vm.liveNotifications.collectAsState(initial = false)
-    val sound by vm.foodFoundSound.collectAsState(initial = true)
-    val hapticEnabled by vm.hapticFeedbackEnabled.collectAsState(initial = true)
+    val background by vm.runInBackground.collectAsState()
+    val liveSaved by vm.liveNotifications.collectAsState()
+    val sound by vm.foodFoundSound.collectAsState()
+    val hapticEnabled by vm.hapticFeedbackEnabled.collectAsState()
     val haptic = rememberHapticFeedback(enabled = hapticEnabled)
     val setup = rememberNotificationSetup()
 
-    // Live notifications need Android 16 and a phone maker that lets third-party apps in.
-    val liveSupport = remember { LiveSupport.status() }
+    val liveSupport = vm.liveSupport
     val live = liveSaved && liveSupport.supported
 
     Scaffold(

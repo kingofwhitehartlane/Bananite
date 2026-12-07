@@ -328,7 +328,7 @@ private fun ReleaseHistoryCard(
                         )
                     } else {
                         notes.forEachIndexed { index, entry ->
-                            PatchNotesEntry(entry, startExpanded = index == 0, haptic = haptic)
+                            PatchNotesEntry(entry, startExpanded = index == 0, animate = !noAnimations, haptic = haptic)
                         }
                     }
                 }
@@ -349,8 +349,18 @@ private fun ReleaseHistoryCard(
 
 /** One version's notes. Tap the header to fold it; the newest starts open. */
 @Composable
-private fun PatchNotesEntry(entry: ReleaseNotes.Entry, startExpanded: Boolean, haptic: (HapticType) -> Unit) {
+private fun PatchNotesEntry(
+    entry: ReleaseNotes.Entry,
+    startExpanded: Boolean,
+    animate: Boolean,
+    haptic: (HapticType) -> Unit
+) {
     var open by rememberSaveable(entry.version) { mutableStateOf(startExpanded) }
+    val arrow by animateFloatAsState(
+        if (open) 180f else 0f,
+        animationSpec = tween(if (animate) 180 else 0),
+        label = "patchNotesArrow"
+    )
 
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -368,24 +378,30 @@ private fun PatchNotesEntry(entry: ReleaseNotes.Entry, startExpanded: Boolean, h
                     Icons.Default.ExpandMore,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp).rotate(if (open) 180f else 0f)
+                    modifier = Modifier.size(20.dp).rotate(arrow)
                 )
             }
-            if (open) {
-                Spacer(Modifier.height(6.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val lines: @Composable () -> Unit = {
+                Column(
+                    modifier = Modifier.padding(top = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     entry.lines.forEach { line ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("•", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                line,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Text(line, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
+            if (animate) {
+                AnimatedVisibility(
+                    visible = open,
+                    enter = expandVertically(tween(220)) + fadeIn(tween(220)),
+                    exit = shrinkVertically(tween(150)) + fadeOut(tween(100))
+                ) { lines() }
+            } else if (open) lines()
         }
     }
 }

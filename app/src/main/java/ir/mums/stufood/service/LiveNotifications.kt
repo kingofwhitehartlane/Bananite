@@ -144,6 +144,7 @@ object LiveNotifications {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setWhen(started).setShowWhen(true).setUsesChronometer(true) // ticks by itself in the header
+            .addAction(0, if (s.soundOn) "Mute sound" else "Unmute sound", soundIntent(ctx))
             .addAction(0, "Stop & close", stopIntent(ctx))
         if (s.fancy) {
             // Live Updates: progress tracker + request for the status chip / Now Bar / Super Island.
@@ -373,6 +374,13 @@ object LiveNotifications {
         PendingIntent.getService(
             ctx, 1,
             Intent(ctx, AutoSearchService::class.java).setAction(AutoSearchService.ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+    private fun soundIntent(ctx: Context): PendingIntent =
+        PendingIntent.getService(
+            ctx, 2,
+            Intent(ctx, AutoSearchService::class.java).setAction(AutoSearchService.ACTION_TOGGLE_SOUND),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 }

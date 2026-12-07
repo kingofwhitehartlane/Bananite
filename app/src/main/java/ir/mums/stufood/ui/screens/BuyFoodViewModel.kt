@@ -160,6 +160,9 @@ class BuyFoodViewModel(
         BananiteApp.instance.userPrefs.hapticFeedbackEnabled
             .stateIn(viewModelScope, SharingStarted.Lazily, true)
 
+    val disableAllAnimations: StateFlow<Boolean> =
+        prefs.disableAllAnimations.stateIn(viewModelScope, SharingStarted.Lazily, false)
+
     // Notifications > Buy food settings (both OFF by default, so behaviour is unchanged after an update).
     val runInBackground: StateFlow<Boolean> =
         prefs.runInBackground.stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -199,6 +202,11 @@ class BuyFoodViewModel(
                 _state.update { UiState(autoIntervalMs = it.autoIntervalMs) }
             }
         }
+    }
+
+    init {
+        // Keep the notification's Mute/Unmute label in sync with the setting.
+        viewModelScope.launch { foodFoundSound.collect { AutoSearchBridge.setSound(it) } }
     }
 
     private var autoJob: Job? = null
@@ -431,7 +439,8 @@ class BuyFoodViewModel(
             mealLabel = mealLabel,
             intervalMs = s.autoIntervalMs,
             fancy = liveOn,
-            autoBuy = s.autoBuy
+            autoBuy = s.autoBuy,
+            soundOn = foodFoundSound.value
         )
         runCatching {
             if (background) AutoSearchService.start(BananiteApp.instance)

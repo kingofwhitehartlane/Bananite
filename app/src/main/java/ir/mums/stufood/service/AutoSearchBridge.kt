@@ -42,6 +42,7 @@ object AutoSearchBridge {
         val autoBuy: Boolean = false,
         /** Live Updates style (progress bar, promoted chip). false = plain ongoing notification. */
         val fancy: Boolean = false
+        val soundOn: Boolean = true
     )
 
     enum class Command { STOP_AND_CLOSE }
@@ -52,7 +53,8 @@ object AutoSearchBridge {
     private val _commands = MutableSharedFlow<Command>(extraBufferCapacity = 1)
     val commands: SharedFlow<Command> = _commands.asSharedFlow()
 
-    fun begin(dateLabel: String, mealLabel: String, intervalMs: Long, fancy: Boolean, autoBuy: Boolean = false) {
+    fun begin(dateLabel: String, mealLabel: String, intervalMs: Long, fancy: Boolean,
+            autoBuy: Boolean = false, soundOn: Boolean = true) {
         _snapshot.value = Snapshot(
             phase = Phase.SEARCHING,
             startedAtWallMs = System.currentTimeMillis(),
@@ -60,9 +62,12 @@ object AutoSearchBridge {
             dateLabel = dateLabel,
             mealLabel = mealLabel,
             autoBuy = autoBuy,
-            fancy = fancy
+            fancy = fancy,
+            soundOn = soundOn
         )
     }
+
+    fun setSound(on: Boolean) = updateActive { it.copy(soundOn = on) }
 
     /** Session over (user stopped, left the screen, ...). The service removes everything. */
     fun end() { _snapshot.value = Snapshot() }

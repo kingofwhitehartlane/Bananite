@@ -17,6 +17,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import ir.mums.stufood.BananiteApp
+import ir.mums.stufood.ui.screens.stopNotificationSound
 
 /**
  * Foreground service that exists only while an auto-search session is running. It:
@@ -46,6 +49,13 @@ class AutoSearchService : Service() {
             nm.cancel(LiveNotifications.RESULT_ID)
             nm.cancel(LiveNotifications.LIVE_ID)
             shutDown()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_TOGGLE_SOUND) {
+            scope.launch {
+                toggleSound()
+                if (job == null) stopSelf(startId) // started only for the toggle (in-process mode)
+            }
             return START_NOT_STICKY
         }
         if (job != null) return START_NOT_STICKY // already running
@@ -89,7 +99,20 @@ class AutoSearchService : Service() {
         super.onDestroy()
     }
 
+    private suspend fun toggleSound() {
+        val prefs = BananiteApp.instance.userPrefs
+        val newValue = !prefs.foodFoundSound.first()
+        prefs.saveFoodFoundSound(newValue)          // same switch as Settings > Notifications
+        AutoSearchBridge.setSound(newValue)
+        if (!newValue) stopNotificationSound()      // silence anything currently ringing
+        val s = AutoSearchBridge.snapshot.value
+        if (s.phase.isOngoing) {
+            nm.notify(LiveNotifications.LIVE_ID, LiveNotifications.buildLive(this, s, hosted = job != null))
+        }
+    }
+
     companion object {
+        const val ACTION_TOGGLE_SOUND = "ir.mums.stufood.action.TOGGLE_FOOD_SOUND"
         const val ACTION_STOP = "ir.mums.stufood.action.STOP_AUTO_SEARCH"
         private const val WAKE_LOCK_TIMEOUT_MS = 8 * 60 * 60 * 1000L
 

@@ -144,6 +144,10 @@ fun JalaliDatePickerDialog(
     val daysInMonth = JalaliCalendar.daysInMonth(year, month)
     val safeDay = day.coerceAtMost(daysInMonth)
 
+    val dayItems = remember(year, month, daysInMonth) {
+        (1..daysInMonth).map { d -> "$d  ${JalaliCalendar.weekdayName(year, month, d)}" }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Select date") },
@@ -158,7 +162,7 @@ fun JalaliDatePickerDialog(
                             items = years.map { it.toString() },
                             selectedIndex = years.indexOf(year).coerceAtLeast(0),
                             onSelectedIndexChange = { year = years[it] },
-                            modifier = Modifier.weight(1.1f),
+                            modifier = Modifier.weight(0.9f),
                             cylinder = cylinder,
                             haptic = haptic
                         )
@@ -166,7 +170,7 @@ fun JalaliDatePickerDialog(
                             items = JalaliCalendar.monthNames,
                             selectedIndex = month - 1,
                             onSelectedIndexChange = { month = it + 1 },
-                            modifier = Modifier.weight(1.5f),
+                            modifier = Modifier.weight(1.3f),
                             cylinder = cylinder,
                             haptic = haptic
                         )
@@ -175,10 +179,10 @@ fun JalaliDatePickerDialog(
                     // offers (or sits on) a day that doesn't exist.
                     key(resetKey, daysInMonth) {
                         WheelPicker(
-                            items = (1..daysInMonth).map { it.toString() },
+                            items = dayItems,
                             selectedIndex = safeDay - 1,
                             onSelectedIndexChange = { day = it + 1 },
-                            modifier = Modifier.weight(0.8f),
+                            modifier = Modifier.weight(1.4f),
                             cylinder = cylinder,
                             haptic = haptic
                         )

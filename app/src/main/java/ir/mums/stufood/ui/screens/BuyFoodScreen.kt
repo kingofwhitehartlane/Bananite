@@ -10,6 +10,12 @@ import android.media.AudioAttributes
 import android.media.Ringtone
 import android.os.SystemClock
 import android.media.RingtoneManager
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import ir.mums.stufood.ui.components.HapticType
 import ir.mums.stufood.ui.components.JalaliDateField
 import ir.mums.stufood.ui.components.PickerFieldHeight
@@ -136,6 +143,19 @@ fun BuyFoodScreen(
     val foodFoundSound by vm.foodFoundSound.collectAsState()
     val setup = rememberNotificationSetup()
     var showSetupPrompt by remember { mutableStateOf(false) }
+    val disableAllAnimations by vm.disableAllAnimations.collectAsState()
+
+    if (showFoodDialog) {
+        AutoBuyFoodsDialog(
+            picker = state.foodPicker,
+            date = state.date,
+            animate = !disableAllAnimations,          // NEW
+            onToggle = { i, on -> haptic(HapticType.TICK); vm.setFoodEnabled(i, on) },
+            onMove = { i, d -> haptic(HapticType.TICK); vm.moveFood(i, d) },
+            onReload = { haptic(HapticType.CLICK); vm.loadAutoBuyFoods(force = true) },
+            onDismiss = { showFoodDialog = false }
+        )
+    }
 
     // Legacy behaviour: without "Run in the background" the screen is kept on while auto-searching,
     // exactly like before. With it on, AutoSearchService + wake lock keep the loop alive instead.
@@ -648,6 +668,7 @@ private fun EmptyHint() = Text(
 private fun AutoBuyFoodsDialog(
     picker: BuyFoodViewModel.FoodPickerState,
     date: String,
+    animate: Boolean,
     onToggle: (Int, Boolean) -> Unit,
     onMove: (Int, Int) -> Unit,
     onReload: () -> Unit,
@@ -680,6 +701,16 @@ private fun AutoBuyFoodsDialog(
         return
     }
 
+    fun keyOf(f: BuyFoodViewModel.FoodChoice) = "${f.name}|${f.priceRial}"
+    var flashKey by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(flashKey) {
+        if (flashKey != null) { delay(700); flashKey = null }
+    }
+    // 25% smaller than titleSmall
+    val nameStyle = MaterialTheme.typography.titleSmall.let {
+        it.copy(fontSize = it.fontSize * 0.75f, lineHeight = it.lineHeight * 0.75f)
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Foods for $date") },
@@ -698,11 +729,8 @@ private fun AutoBuyFoodsDialog(
 
                     else -> {
                         picker.selfUsed?.let {
-                            MultiScriptText(
-                                it,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            MultiScriptText(it, style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary)
                         }
                         Text(
                             "Only foods that are switched on are announced and bought. " +
@@ -711,42 +739,60 @@ private fun AutoBuyFoodsDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                            picker.foods.forEachIndexed { i, food ->
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    RadioButton(
-                                        selected = food.enabled,
-                                        onClick = { onToggle(i, !food.enabled) }
+                            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                                itemsIndexed(picker.foods, key = { _, f -> keyOf(f) }) { i, food ->
+                                    val flash = flashKey == keyOf(food)
+                                    val bg by animateColorAsState(
+                                        if (flash) MaterialTheme.colorScheme.primaryContainer
+                                        else Color.Transparent,
+                                        animationSpec = tween(if (animate) 300 else 0),
+                                        label = "foodFlash"
                                     )
-                                    Column(Modifier.weight(1f)) {
-                                        MultiScriptText(
-                                            food.name,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = if (food.enabled) MaterialTheme.colorScheme.onSurface
-                                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                        )
-                                        val sub = listOfNotNull(
-                                            if (food.half) "نیم پرس" else null,
-                                            food.priceToman
-                                        ).joinToString(" · ")
-                                        if (sub.isNotEmpty()) {
-                                            MultiScriptText(
-                                                sub,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .animateItem(
+                                                fadeInSpec = null,
+                                                fadeOutSpec = null,
+                                                placementSpec = if (animate)
+                                                    spring(dampingRatio = 0.8f, stiffness = 400f)
+                                                else null
                                             )
-                                        }
-                                    }
-                                    IconButton(onClick = { onMove(i, -1) }, enabled = i > 0) {
-                                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move up")
-                                    }
-                                    IconButton(
-                                        onClick = { onMove(i, 1) },
-                                        enabled = i < picker.foods.lastIndex
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(bg),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move down")
+                                        RadioButton(
+                                            selected = food.enabled,
+                                            onClick = { onToggle(i, !food.enabled) }
+                                        )
+                                        Column(Modifier.weight(1f)) {
+                                            MultiScriptText(
+                                                food.name,
+                                                style = nameStyle,                       // smaller font
+                                                color = if (food.enabled) MaterialTheme.colorScheme.onSurface
+                                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                            )
+                                            val sub = listOfNotNull(
+                                                if (food.half) "نیم پرس" else null,
+                                                food.priceToman
+                                            ).joinToString(" · ")
+                                            if (sub.isNotEmpty()) {
+                                                MultiScriptText(
+                                                    sub,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        IconButton(
+                                            onClick = { flashKey = keyOf(food); onMove(i, -1) },
+                                            enabled = i > 0
+                                        ) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move up") }
+                                        IconButton(
+                                            onClick = { flashKey = keyOf(food); onMove(i, 1) },
+                                            enabled = i < picker.foods.lastIndex
+                                        ) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move down") }
                                     }
                                 }
                             }
