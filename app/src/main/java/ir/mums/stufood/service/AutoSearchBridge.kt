@@ -41,7 +41,7 @@ object AutoSearchBridge {
         /** Auto-buy was armed when the session ended / is armed right now. */
         val autoBuy: Boolean = false,
         /** Live Updates style (progress bar, promoted chip). false = plain ongoing notification. */
-        val fancy: Boolean = false
+        val fancy: Boolean = false,
         val soundOn: Boolean = true
     )
 

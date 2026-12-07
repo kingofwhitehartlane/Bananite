@@ -345,8 +345,7 @@ class BuyFoodViewModel(
     }
 
     /**
-     * Runs after every search. Only reacts to food that is NEW compared with what was listed before this search.
-     *
+     * Reacts to food that is new since the last search. If auto-buy was just armed, it also buys one already-listed wanted food (once).
      *  1. Rings the notification sound (if sound is on).
      *  2. Stops auto-search, so the Buy buttons aren't disabled by a running search.
      *  3. If auto-buy is on, buys the first buyable food right away (no confirmation).
@@ -359,6 +358,7 @@ class BuyFoodViewModel(
 
         val picks = if (s.autoBuy) s.foodPicker.foods else emptyList()
         val filterOn = picks.isNotEmpty()
+        val pickerReady = !s.foodPicker.loading && s.foodPicker.foods.isNotEmpty()
         val candidates = picks.map { FoodMatcher.Candidate(it.name, it.priceRial) }
 
         // Position in the user's list if this row is an ENABLED food, else null. The self column
@@ -392,7 +392,7 @@ class BuyFoodViewModel(
         // Normal case: a genuinely new food appeared.
         // Catch-up case: Auto-buy was enabled after foods were already found,
         // so allow buying one already-listed food once.
-        val catchUpWithAlreadyFound = autoBuyCatchUpPending && buyable != null
+        val catchUpWithAlreadyFound = autoBuyCatchUpPending && buyable != null && pickerReady
 
         if (fresh.isEmpty() && !catchUpWithAlreadyFound) return
 

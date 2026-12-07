@@ -119,7 +119,7 @@ fun BuyFoodScreen(
     LaunchedEffect(error) {
         error?.let {
             snackbar.showSnackbar(it.message)
-            vm.clearError() // <-- ADD THIS LINE
+            vm.clearError() 
         }
     }
 
@@ -144,18 +144,6 @@ fun BuyFoodScreen(
     val setup = rememberNotificationSetup()
     var showSetupPrompt by remember { mutableStateOf(false) }
     val disableAllAnimations by vm.disableAllAnimations.collectAsState()
-
-    if (showFoodDialog) {
-        AutoBuyFoodsDialog(
-            picker = state.foodPicker,
-            date = state.date,
-            animate = !disableAllAnimations,          // NEW
-            onToggle = { i, on -> haptic(HapticType.TICK); vm.setFoodEnabled(i, on) },
-            onMove = { i, d -> haptic(HapticType.TICK); vm.moveFood(i, d) },
-            onReload = { haptic(HapticType.CLICK); vm.loadAutoBuyFoods(force = true) },
-            onDismiss = { showFoodDialog = false }
-        )
-    }
 
     // Legacy behaviour: without "Run in the background" the screen is kept on while auto-searching,
     // exactly like before. With it on, AutoSearchService + wake lock keep the loop alive instead.
@@ -237,6 +225,7 @@ fun BuyFoodScreen(
         AutoBuyFoodsDialog(
             picker = state.foodPicker,
             date = state.date,
+            animate = !disableAllAnimations,
             onToggle = { i, on -> haptic(HapticType.TICK); vm.setFoodEnabled(i, on) },
             onMove = { i, d -> haptic(HapticType.TICK); vm.moveFood(i, d) },
             onReload = { haptic(HapticType.CLICK); vm.loadAutoBuyFoods(force = true) },
@@ -701,11 +690,21 @@ private fun AutoBuyFoodsDialog(
         return
     }
 
-    fun keyOf(f: BuyFoodViewModel.FoodChoice) = "${f.name}|${f.priceRial}"
     var flashKey by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(flashKey) {
+    LaunchedEffect(flashKey, flashTick) {
         if (flashKey != null) { delay(700); flashKey = null }
     }
+
+    val keys = remember(picker.foods) {
+        val seen = mutableMapOf<String, Int>()
+        picker.foods.map { f ->
+            val base = "${f.name}|${f.priceRial}"
+            val n = (seen[base] ?: 0) + 1
+            seen[base] = n
+            "$base#$n"
+        }
+    }
+
     // 25% smaller than titleSmall
     val nameStyle = MaterialTheme.typography.titleSmall.let {
         it.copy(fontSize = it.fontSize * 0.75f, lineHeight = it.lineHeight * 0.75f)
@@ -740,8 +739,8 @@ private fun AutoBuyFoodsDialog(
                         )
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
-                                itemsIndexed(picker.foods, key = { _, f -> keyOf(f) }) { i, food ->
-                                    val flash = flashKey == keyOf(food)
+                                itemsIndexed(picker.foods, key = { i, _ -> keys[i] }) { i, food ->
+                                    val flash = flashKey == keys[i]
                                     val bg by animateColorAsState(
                                         if (flash) MaterialTheme.colorScheme.primaryContainer
                                         else Color.Transparent,
@@ -786,11 +785,11 @@ private fun AutoBuyFoodsDialog(
                                             }
                                         }
                                         IconButton(
-                                            onClick = { flashKey = keyOf(food); onMove(i, -1) },
+                                            onClick = { flashKey = keys[i]; onMove(i, -1) },
                                             enabled = i > 0
                                         ) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move up") }
                                         IconButton(
-                                            onClick = { flashKey = keyOf(food); onMove(i, 1) },
+                                            onClick = { flashKey = keys[i]; onMove(i, 1) },
                                             enabled = i < picker.foods.lastIndex
                                         ) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move down") }
                                     }
