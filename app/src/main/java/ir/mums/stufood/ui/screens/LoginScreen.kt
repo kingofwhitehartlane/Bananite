@@ -350,7 +350,7 @@ fun LoginScreen(
 
                         OutlinedTextField(
                             value = captcha,
-                            onValueChange = { if (it.length <= 4) vm.updateCaptcha(it) },
+                            onValueChange = { if (it.length <= 6) vm.updateCaptcha(it) },
                             label = { Text("Captcha") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(

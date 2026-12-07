@@ -206,7 +206,8 @@ class StufoodRepository(private val cookieJar: InMemoryCookieJar) {
         // page URL and returns "" when the element or its src is missing. In that case we
         // must not request anything: the old code built "$baseUrl/" + "" and downloaded the
         // site's home page, then tried to decode that HTML as an image.
-        val captchaSrc = doc.selectFirst("#body_imgCaptcha")?.absUrl("src").orEmpty()
+        val captchaSrc = (doc.selectFirst("#imgCaptcha") ?: doc.selectFirst("#body_imgCaptcha"))
+            ?.absUrl("src").orEmpty()
 
         val captchaBytes: ByteArray? = if (captchaSrc.isNotEmpty()) {
             try {
@@ -229,7 +230,7 @@ class StufoodRepository(private val cookieJar: InMemoryCookieJar) {
         val body = jsonPayload.toRequestBody(mediaType)
 
         val request = Request.Builder()
-            .url("$baseUrl/Default.aspx/login2")
+            .url("$baseUrl/Default.aspx/login")
             .header("Content-Type", "application/json; charset=utf-8")
             .header("X-Requested-With", "XMLHttpRequest")
             .header("Referer", "$baseUrl/Default.aspx")
