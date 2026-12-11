@@ -66,10 +66,15 @@ class NewReservationViewModel(
     private val _comment = MutableStateFlow<CommentDraftState?>(null)
     val comment: StateFlow<CommentDraftState?> = _comment
 
-    private val exchange = NewExchangeController(api, viewModelScope) { dayIndex, message ->
-        message?.let(::post)
-        reloadAfterAction(dayIndex)
-    }
+    private val exchange = NewExchangeController(
+        api = api,
+        scope = viewModelScope,
+        freshFood = ::freshFood,
+        onCompleted = { dayIndex, message ->
+            message?.let(::post)
+            reloadAfterAction(dayIndex)
+        }
+    )
     val exchangeDialog: StateFlow<ExchangeDialogState?> = exchange.state
 
     // Same animation preferences, with the same "disable all animations" override, as the old menu.
@@ -419,7 +424,7 @@ class NewReservationViewModel(
             is PendingConfirmation.CancelExchange -> runDayAction(
                 pending.dayIndex, reloadOnFailure = false,
                 okText = "درخواست فروش غذا لغو شد.", failText = "لغو درخواست فروش ناموفق بود."
-            ) { api.cancelSellFood(pending.food, ui.day.date) }
+            ) { api.cancelSellFood(freshFood(pending.dayIndex, pending.food), ui.day.date) }
 
             is PendingConfirmation.Deliver -> runDayAction(
                 pending.dayIndex, reloadOnFailure = false,
@@ -561,6 +566,10 @@ class NewReservationViewModel(
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** The newest copy of [old] (same reservation) from the loaded day; its token may have rotated. */
+    private fun freshFood(index: Int, old: NewFood): NewFood =
+        dayUi(index)?.foods?.firstOrNull { it.id == old.id && it.bsid == old.bsid } ?: old
 
     private fun dayUi(index: Int): NewDayUi? = _state.value.days.firstOrNull { it.index == index }
 

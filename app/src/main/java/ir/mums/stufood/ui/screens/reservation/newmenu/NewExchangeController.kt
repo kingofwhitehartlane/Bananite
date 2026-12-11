@@ -26,6 +26,12 @@ private const val TAG = "NewExchange"
 internal class NewExchangeController(
     private val api: NewReservationApi,
     private val scope: CoroutineScope,
+    /**
+     * The server hands out a new `hashid` every time the foods are fetched, so the copy the
+     * dialog was opened with can be stale by the time "ثبت تبادل" is pressed (pull-to-refresh,
+     * week reload). This returns the newest copy of the same reservation.
+     */
+    private val freshFood: (dayIndex: Int, food: NewFood) -> NewFood,
     /** Called after a successful request so the host can reload the week. */
     private val onCompleted: (dayIndex: Int, message: String?) -> Unit
 ) {
@@ -106,9 +112,10 @@ internal class NewExchangeController(
         val s = _state.value ?: return
         if (s.busy) return
         val number = s.studentNumber.trim()
+        val food = freshFood(s.dayIndex, s.food)
 
         val problem = when {
-            s.food.bsid <= 0 -> "شناسه غذای رزرو شده معتبر نیست."
+            food.bsid <= 0 -> "شناسه غذای رزرو شده معتبر نیست."
             s.type == NewExchangeType.SWAP_FOR_FOOD && s.selfId <= 0 -> "لطفاً سلف را انتخاب نمایید."
             s.type == NewExchangeType.SWAP_FOR_FOOD && s.foodChoiceId <= 0 ->
                 "لطفاً غذای موردنظر برای معاوضه را انتخاب نمایید."
@@ -122,9 +129,9 @@ internal class NewExchangeController(
         }
 
         val request = NewSellRequest(
-            bsid = s.food.bsid,
-            foodId = s.food.id.toString(),
-            hashId = s.food.hashId,
+            bsid = food.bsid,
+            foodId = food.id.toString(),
+            hashId = food.hashId,
             type = s.type,
             destSelfId = if (s.type == NewExchangeType.SWAP_FOR_FOOD) s.selfId else 0,
             foodForExchangeId = if (s.type == NewExchangeType.SWAP_FOR_FOOD) s.foodChoiceId else 0,

@@ -234,7 +234,7 @@ fun NewReservationScreen(
         AlertDialog(
             onDismissRequest = vm::dismissConfirmation,
             title = { MultiScriptText("لغو درخواست تبادل") }, 
-            text = { MultiScriptText("آیا از انصراف از تبادل این وعده اطمینان دارید؟") },
+            text = { MultiScriptText("آیا از لغو درخواست تبادل این غذا مطمئن هستید؟") },
             confirmButton = {
                 TextButton(onClick = {
                     haptic(HapticType.HEAVY)

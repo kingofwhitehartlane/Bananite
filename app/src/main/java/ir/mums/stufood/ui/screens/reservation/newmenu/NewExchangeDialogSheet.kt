@@ -174,7 +174,7 @@ internal fun NewExchangeDialogSheet(
                     haptic(HapticType.CLICK)
                     vm.confirmExchange() 
                 }, enabled = !state.busy) {
-                    MultiScriptText("تایید و ثبت درخواست")
+                    MultiScriptText("ثبت تبادل")
                 }
             },
             dismissButton = {

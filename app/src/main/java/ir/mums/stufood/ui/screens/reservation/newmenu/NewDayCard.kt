@@ -277,6 +277,7 @@ private fun NewDayBody(
                             onCancel = { vm.requestCancelReservation(ui.index, it) },
                             onRequestExchange = { vm.openExchange(ui.index, it) },
                             onCancelExchange = { vm.requestCancelExchange(ui.index, it) },
+                            actionsEnabled = enabled,
                             haptic = haptic
                         )
                     }
