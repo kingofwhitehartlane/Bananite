@@ -7,10 +7,10 @@ import ir.mums.stufood.data.auth.LoginResult
 import ir.mums.stufood.data.buyfood.BuyFoodApi
 import ir.mums.stufood.data.buyfood.BuyFoodPage
 import ir.mums.stufood.data.buyfood.ExchangeableFood
-import ir.mums.stufood.data.legacy.DayFoodsResult
-import ir.mums.stufood.data.legacy.LegacyDayFoodsLookup
 import ir.mums.stufood.data.legacy.LegacyReservationApi
 import ir.mums.stufood.data.net.StufoodHttp
+import ir.mums.stufood.data.reservation.DayFoodsResult
+import ir.mums.stufood.data.reservation.NewDayFoodsLookup
 import ir.mums.stufood.data.reservation.NewReservationApi
 import ir.mums.stufood.data.session.StufoodSession
 import ir.mums.stufood.util.JalaliDate
@@ -48,7 +48,7 @@ class StufoodRepository(
     /** The old reservation menu (StudentReserveFood.aspx). LEGACY-REMOVAL: see docs/REMOVING_LEGACY_RESERVATION.md */
     val legacyReservation = LegacyReservationApi(http)
 
-    private val legacyDayFoods = LegacyDayFoodsLookup(legacyReservation)   // LEGACY-REMOVAL
+    private val dayFoods = NewDayFoodsLookup(reservation)
 
     // ---- session ----
 
@@ -73,9 +73,8 @@ class StufoodRepository(
     suspend fun receiveFood(current: BuyFoodPage, row: ExchangeableFood): BuyFoodPage? =
         buyFood.receiveFood(current, row)
 
-    // ---- menu lookup used by the buy-food auto search (reads the OLD page) ----
-    // LEGACY-REMOVAL: re-implement on the new API before deleting data/legacy (see docs).
+    // ---- menu lookup used by the buy-food auto search (reads the NEW reservation menu) ----
 
     suspend fun fetchDayFoods(date: JalaliDate, mealLabel: String, preferredSelf: String): DayFoodsResult =
-        legacyDayFoods.fetchDayFoods(date, mealLabel, preferredSelf)
+        dayFoods.fetchDayFoods(date, mealLabel, preferredSelf)
 }

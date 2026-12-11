@@ -20,15 +20,13 @@ comment `LEGACY-REMOVAL`.
    also hides the "Switch to the old reservation menu" button (and the matching button on
    the load-failed screen). You can then inline the host into `MainActivity` if you like.
 2. **Delete** the folders `ui/screens/legacy/` and `data/legacy/`.
-3. **Repository** — in `StufoodRepository.kt` delete `legacyReservation`,
-   `legacyDayFoods`, `fetchDayFoods` and their imports.
-4. **Buy-food auto-search still needs a replacement for `fetchDayFoods`.**
-   `BuyFoodViewModel` uses `repo.fetchDayFoods(...)`, which reads the *old* reservation
-   page (`LegacyDayFoodsLookup`). Before step 2/3, re-implement it on top of
-   `repo.reservation.loadWeek(...)` + `fetchFoods(...)` (the new API already exposes
-   the foods of every cafeteria per day) and point `StufoodRepository.fetchDayFoods` at it.
+3. **Repository** — in `StufoodRepository.kt` delete `legacyReservation` and its import.
+4. The buy-food auto-search already uses the new menu (`data/reservation/NewDayFoodsLookup.kt`), so nothing else depends on the legacy code.
 5. `StufoodEndpoints.LEGACY_RESERVATION` becomes unused; delete it.
 
 Nothing in `ui/screens/reservation/newmenu/` or `data/reservation/` references legacy
 code: the new menu owns its own copy of every shared piece (animations, bounce
 parameters, dialogs), so deleting the old code cannot break it.
+
+
+

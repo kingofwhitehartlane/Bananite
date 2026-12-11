@@ -126,13 +126,3 @@ data class DayInfo(
     /** True when the reserved diet is locked (deadline passed) but the day itself is still active. */
     val dietLocked: Boolean get() = status == DayStatus.RESERVED && reservedOption?.disabled == true
 }
-
-data class DayFood(val name: String, val priceRial: Long?, val priceToman: String?)
-data class DayFoodsResult(
-    val foods: List<DayFood>,
-    val problem: String? = null,
-    /** Non-null when the day is already reserved: the reserved food's name. Nothing was changed. */
-    val reservedFood: String? = null,
-    /** The self whose menu was read (may be the fallback, not [preferredSelf]). */
-    val selfUsed: String? = null
-)
