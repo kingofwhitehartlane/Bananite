@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.mums.stufood.BananiteApp
 import ir.mums.stufood.data.StufoodRepository
+import ir.mums.stufood.data.buyfood.BuyFoodPage
+import ir.mums.stufood.data.buyfood.ExchangeableFood
 import ir.mums.stufood.data.UserPrefs
 import ir.mums.stufood.data.SessionExpiredException
 import ir.mums.stufood.service.AutoSearchBridge
@@ -41,7 +43,7 @@ private const val MAX_SESSION_FAILURES = 3
 private const val ALL_MEALS_VALUE = "-1"
 
 /** Identity of a food row. Positions shift between refreshes, so never compare by index. */
-private fun foodKey(f: StufoodRepository.ExchangeableFood) = "${f.meal}/${f.menu}/${f.food}/${f.self}"
+private fun foodKey(f: ExchangeableFood) = "${f.meal}/${f.menu}/${f.food}/${f.self}"
 
 private fun normalizeDate(s: String) = s.map { if (it in '\u06F0'..'\u06F9') '0' + (it - '\u06F0') else it }
     .joinToString("").trim()
@@ -105,7 +107,7 @@ class BuyFoodViewModel(
     )
 
     data class UiState(
-        val page: StufoodRepository.BuyFoodPage? = null,
+        val page: BuyFoodPage? = null,
         val loading: Boolean = true,
         val busy: Boolean = false,
         val date: String = "",
@@ -248,7 +250,7 @@ class BuyFoodViewModel(
     }
 
     /** Earliest food waiting for exchange, otherwise today (both Jalali). */
-    private fun defaultDate(page: StufoodRepository.BuyFoodPage): String {
+    private fun defaultDate(page: BuyFoodPage): String {
         val earliest = page.waitingFoods.mapNotNull { JalaliCalendar.parse(it.date) }.minOrNull()
         return (earliest ?: JalaliCalendar.today()).format()
     }
@@ -270,7 +272,7 @@ class BuyFoodViewModel(
         }
     }
 
-    private fun StufoodRepository.BuyFoodPage.isAllMeals(mealValue: String): Boolean {
+    private fun BuyFoodPage.isAllMeals(mealValue: String): Boolean {
         if (mealValue == ALL_MEALS_VALUE) return true
         val label = mealOptions.firstOrNull { it.second == mealValue }?.first.orEmpty()
         val normalized = label.replace(" ", "").replace("\u200c", "")
@@ -334,9 +336,9 @@ class BuyFoodViewModel(
 
     /** Foods in [updated] that were not in [previous] (multiset difference). */
     private fun newFoods(
-        previous: StufoodRepository.BuyFoodPage,
-        updated: StufoodRepository.BuyFoodPage
-    ): List<StufoodRepository.ExchangeableFood> {
+        previous: BuyFoodPage,
+        updated: BuyFoodPage
+    ): List<ExchangeableFood> {
         val left = previous.availableFoods.groupingBy(::foodKey).eachCount().toMutableMap()
         return updated.availableFoods.filter { f ->
             val n = left[foodKey(f)] ?: 0
@@ -351,8 +353,8 @@ class BuyFoodViewModel(
      *  3. If auto-buy is on, buys the first buyable food right away (no confirmation).
      */
     private fun handleNewFood(
-        previous: StufoodRepository.BuyFoodPage,
-        updated: StufoodRepository.BuyFoodPage
+        previous: BuyFoodPage,
+        updated: BuyFoodPage
     ) {
         val s = _state.value
 
@@ -364,7 +366,7 @@ class BuyFoodViewModel(
         // Position in the user's list if this row is an ENABLED food, else null. The self column
         // is deliberately ignored. The row is matched against ALL of the day's foods first (so
         // "قیمه" can never land on "قیمه نیم پرس"), and only then is "is it enabled?" checked.
-        fun rankOf(row: StufoodRepository.ExchangeableFood): Int? {
+        fun rankOf(row: ExchangeableFood): Int? {
             val i = FoodMatcher.bestMatch(row.food, candidates) ?: return null
             return if (picks[i].enabled) i else null
         }
@@ -611,7 +613,7 @@ class BuyFoodViewModel(
     // Buy (called by the Buy button and by auto-buy)
     // ------------------------------------------------------------------
 
-    fun receive(row: StufoodRepository.ExchangeableFood) {
+    fun receive(row: ExchangeableFood) {
         if (row.receive == null) return
         val running = autoJob
         stopAutoRefresh(endSession = false) // a background search must not race (or shift row indexes under) a purchase
@@ -664,3 +666,6 @@ class BuyFoodViewModel(
         }
     }
 }
+
+
+

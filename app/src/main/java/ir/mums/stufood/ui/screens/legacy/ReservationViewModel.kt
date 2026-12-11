@@ -1,10 +1,15 @@
-package ir.mums.stufood.ui.screens
+package ir.mums.stufood.ui.screens.legacy
 
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.mums.stufood.BananiteApp
 import ir.mums.stufood.data.StufoodRepository
+import ir.mums.stufood.data.legacy.DayInfo
+import ir.mums.stufood.data.legacy.DietOption
+import ir.mums.stufood.data.legacy.ExchangeDialogData
+import ir.mums.stufood.data.legacy.ExchangeRequest
+import ir.mums.stufood.data.legacy.ReservationPage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -44,6 +49,9 @@ private const val FRIENDLY_LOAD_ERROR = "Couldn't load the reservation page. Pul
 class ReservationViewModel(
     private val repo: StufoodRepository = BananiteApp.instance.repository
 ) : ViewModel() {
+
+    /** The old WebForms reservation API (see data/legacy). */
+    private val legacyApi = repo.legacyReservation
     
     val bounciness: StateFlow<String> = BananiteApp.instance.userPrefs.bounciness.stateIn(viewModelScope, SharingStarted.Lazily, "medium")
     val creditTransitionType: StateFlow<String> = BananiteApp.instance.userPrefs.creditTransitionType.stateIn(viewModelScope, SharingStarted.Lazily, "fade")
@@ -115,12 +123,12 @@ class ReservationViewModel(
         _uiState.value = if (existing != null) ReservationUiState.Working(existing) else ReservationUiState.Loading
         viewModelScope.launch {
             try {
-                var page = repo.fetchReservationPage()
+                var page = legacyApi.fetchReservationPage()
                 val remembered = lastSelectedMeal
                 if (page.selectedMeal == "0" && !remembered.isNullOrBlank() && remembered != "0") {
                     // Server forgot our meal choice on this fresh GET — reselect it
                     // silently so the user doesn't have to redo it after every refresh.
-                    page = repo.selectMeal(page, remembered)
+                    page = legacyApi.selectMeal(page, remembered)
                 } else if (page.selectedMeal != "0") {
                     lastSelectedMeal = page.selectedMeal
                 }
@@ -139,7 +147,7 @@ class ReservationViewModel(
     // Page-wide actions
     // ---------------------------------------------------------------------
 
-    private inline fun withPage(crossinline block: suspend (StufoodRepository.ReservationPage) -> StufoodRepository.ReservationPage?) {
+    private inline fun withPage(crossinline block: suspend (ReservationPage) -> ReservationPage?) {
         // Every postback carries the page's ViewState, so two in flight at once would
         // both start from the same stale snapshot and the later response would
         // silently overwrite the earlier one. Ignore taps while a day is mid-request.
@@ -161,32 +169,32 @@ class ReservationViewModel(
     fun selectMeal(mealValue: String) = withPage { page ->
         lastSelectedMeal = mealValue
         _statusText.value = "در حال تعویض وعده…"
-        repo.selectMeal(page, mealValue).also { _statusText.value = null }
+        legacyApi.selectMeal(page, mealValue).also { _statusText.value = null }
     }
 
     fun today() = withPage { page ->
         if (!page.today.isUsable) return@withPage page
         _statusText.value = "رفتن به امروز…" // Jumping to today…
-        repo.clickToday(page).also { _statusText.value = null }
+        legacyApi.clickToday(page).also { _statusText.value = null }
     }
 
     fun nextWeek() = withPage { page ->
         if (!page.nextWeek.isUsable) return@withPage page
         _statusText.value = "رفتن به هفته بعد…"
-        repo.clickNextWeek(page).also { _statusText.value = null }
+        legacyApi.clickNextWeek(page).also { _statusText.value = null }
     }
 
     fun lastWeek() = withPage { page ->
         if (!page.lastWeek.isUsable) return@withPage page
         _statusText.value = "رفتن به هفته قبل…"
-        repo.clickLastWeek(page).also { _statusText.value = null }
+        legacyApi.clickLastWeek(page).also { _statusText.value = null }
     }
 
     // ---------------------------------------------------------------------
     // Per-day actions — only [dayIndex] gets a busy flag / animates
     // ---------------------------------------------------------------------
 
-    private inline fun withDay(dayIndex: Int, crossinline block: suspend (StufoodRepository.ReservationPage) -> StufoodRepository.ReservationPage?) {
+    private inline fun withDay(dayIndex: Int, crossinline block: suspend (ReservationPage) -> ReservationPage?) {
         // One postback at a time (see withPage): a second per-day action started before
         // the first returns would reuse the same stale ViewState. The busy flag is always
         // cleared in the `finally` below, so this can't leave the screen locked.
@@ -209,17 +217,17 @@ class ReservationViewModel(
     }
 
     /**
-     * Keeps every day *except* [dayIndex] pointing at the exact same [StufoodRepository.DayInfo]
+     * Keeps every day *except* [dayIndex] pointing at the exact same [DayInfo]
      * instance it had before this postback. The server re-renders the whole page on every
      * request, so a fresh parse hands back brand-new (if usually value-equal) objects for
      * every day; without this, incidental differences between two parses of the same HTML
      * would make unrelated day cards replay their change animation for no visible reason.
      */
     private fun mergeDay(
-        previous: StufoodRepository.ReservationPage,
-        updated: StufoodRepository.ReservationPage,
+        previous: ReservationPage,
+        updated: ReservationPage,
         dayIndex: Int
-    ): StufoodRepository.ReservationPage {
+    ): ReservationPage {
         val mergedDays = updated.days.map { newDay ->
             if (newDay.index == dayIndex) newDay
             else previous.days.firstOrNull { it.index == newDay.index } ?: newDay
@@ -227,17 +235,17 @@ class ReservationViewModel(
         return updated.copy(days = mergedDays)
     }
 
-    fun selectCafeteria(day: StufoodRepository.DayInfo, value: String) {
+    fun selectCafeteria(day: DayInfo, value: String) {
         if (value == "0") return
-        withDay(day.index) { page -> repo.selectCafeteria(page, day, value) }
+        withDay(day.index) { page -> legacyApi.selectCafeteria(page, day, value) }
     }
 
-    fun selectDiet(day: StufoodRepository.DayInfo, option: StufoodRepository.DietOption) {
-        withDay(day.index) { page -> repo.selectDiet(page, option) }
+    fun selectDiet(day: DayInfo, option: DietOption) {
+        withDay(day.index) { page -> legacyApi.selectDiet(page, option) }
     }
 
     /** Called when the user taps the cancel (minus) icon — shows the confirm dialog. */
-    fun requestCancel(day: StufoodRepository.DayInfo, option: StufoodRepository.DietOption) {
+    fun requestCancel(day: DayInfo, option: DietOption) {
         if (option.cancelFieldName == null) return
         _pendingCancel.value = PendingCancel(day, option)
     }
@@ -250,7 +258,7 @@ class ReservationViewModel(
     fun confirmCancel() {
         val pending = _pendingCancel.value ?: return
         _pendingCancel.value = null
-        withDay(pending.day.index) { page -> repo.cancelDiet(page, pending.option) }
+        withDay(pending.day.index) { page -> legacyApi.cancelDiet(page, pending.option) }
     }
 
     // ---------------------------------------------------------------------
@@ -258,7 +266,7 @@ class ReservationViewModel(
     // ---------------------------------------------------------------------
 
     /** Taps "درخواست تبادل با دانشجویان" — opens the exchange dialog for [option]. */
-    fun openExchangeDialog(day: StufoodRepository.DayInfo, option: StufoodRepository.DietOption) {
+    fun openExchangeDialog(day: DayInfo, option: DietOption) {
         try {
             if (option.exchangeFieldName == null) {
                 Log.e(TAG, "exchangeFieldName is null (day=${day.index}, field=${option.fieldName})")
@@ -274,7 +282,7 @@ class ReservationViewModel(
             }
 
             val foodId = option.exchangeFoodId.orEmpty()
-            val baseDialog = page.exchangeDialog ?: StufoodRepository.ExchangeDialogData(
+            val baseDialog = page.exchangeDialog ?: ExchangeDialogData(
                 exchangeTypes = listOf(
                     "تبادل غذا" to "1",
                     "تعویض غذا" to "2",
@@ -337,7 +345,7 @@ class ReservationViewModel(
 
                 if (showChangeFood) {
                     // Type "2": fetch cafeteria options via AJAX PageMethod
-                    val fetchedSelfOptions = repo.fetchExchangeSelfOptions(current.mealValue, current.foodId)
+                    val fetchedSelfOptions = legacyApi.fetchExchangeSelfOptions(current.mealValue, current.foodId)
                     // Prepend the placeholder to prevent "0" from showing as default
                     val selfOptions = listOf("انتخاب کنید" to "0") + fetchedSelfOptions
                     
@@ -373,7 +381,7 @@ class ReservationViewModel(
         viewModelScope.launch {
             try {
                 // Fetch food options via AJAX PageMethod
-                val fetchedFoodOptions = repo.fetchExchangeFoodOptions(current.mealValue, current.foodId, value)
+                val fetchedFoodOptions = legacyApi.fetchExchangeFoodOptions(current.mealValue, current.foodId, value)
                 // Prepend the placeholder to prevent "0" from showing as default
                 val foodOptions = listOf("انتخاب غذا" to "0") + fetchedFoodOptions
                 
@@ -409,7 +417,7 @@ class ReservationViewModel(
         val current = _exchangeDialog.value ?: return
         val page = (_uiState.value as? ReservationUiState.Ready)?.page ?: return
 
-        val request = StufoodRepository.ExchangeRequest(
+        val request = ExchangeRequest(
             foodId = current.foodId,
             exchangeType = current.dialog.selectedExchangeType,
             studentNumber = studentNumber
@@ -419,7 +427,7 @@ class ReservationViewModel(
 
         viewModelScope.launch {
             try {
-                val updated = repo.searchDestinationStudent(page, request)
+                val updated = legacyApi.searchDestinationStudent(page, request)
                 _uiState.value = ReservationUiState.Ready(mergeDay(page, updated, current.day.index))
                 // Always surface the latest "destination student" result. copy() only
                 // touches destStudentLabel, so showStudentSearchFields stays true.
@@ -442,7 +450,7 @@ class ReservationViewModel(
         val current = _exchangeDialog.value ?: return
         val page = (_uiState.value as? ReservationUiState.Ready)?.page ?: return
 
-        val request = StufoodRepository.ExchangeRequest(
+        val request = ExchangeRequest(
             foodId = current.foodId,
             exchangeType = current.dialog.selectedExchangeType,
             selectedSelf = current.dialog.selectedSelf ?: "0",
@@ -454,7 +462,7 @@ class ReservationViewModel(
 
         viewModelScope.launch {
             try {
-                val updated = repo.confirmExchange(page, request)
+                val updated = legacyApi.confirmExchange(page, request)
                 _uiState.value = ReservationUiState.Ready(mergeDay(page, updated, current.day.index))
                 // Close the dialog — the page now reflects the new exchange state.
                 _exchangeDialog.value = null
@@ -467,7 +475,7 @@ class ReservationViewModel(
     }
 
     /** Taps the "انصراف از تبادل غذا" icon — shows the confirm dialog. */
-    fun requestCancelExchange(day: StufoodRepository.DayInfo, option: StufoodRepository.DietOption) {
+    fun requestCancelExchange(day: DayInfo, option: DietOption) {
         // The icon that triggers this only shows while exchangePending is true, so this
         // should be rare (stale option, parsing gap) — but never leave a tap silent.
         if (option.cancelExchangeFieldName == null) {
@@ -484,23 +492,23 @@ class ReservationViewModel(
     fun confirmCancelExchange() {
         val pending = _pendingCancelExchange.value ?: return
         _pendingCancelExchange.value = null
-        withDay(pending.day.index) { page -> repo.cancelExchange(page, pending.option) }
+        withDay(pending.day.index) { page -> legacyApi.cancelExchange(page, pending.option) }
     }
 
     data class PendingCancel(
-        val day: StufoodRepository.DayInfo,
-        val option: StufoodRepository.DietOption
+        val day: DayInfo,
+        val option: DietOption
     )
 
     data class PendingCancelExchange(
-        val day: StufoodRepository.DayInfo,
-        val option: StufoodRepository.DietOption
+        val day: DayInfo,
+        val option: DietOption
     )
 
     data class ExchangeDialogUiState(
-        val day: StufoodRepository.DayInfo,
-        val option: StufoodRepository.DietOption,
-        val dialog: StufoodRepository.ExchangeDialogData,
+        val day: DayInfo,
+        val option: DietOption,
+        val dialog: ExchangeDialogData,
         val busy: Boolean = false,
         /** The "attre" value from btnSellFood — needed for AJAX calls and the confirm postback. */
         val foodId: String = "",
@@ -515,7 +523,9 @@ class ReservationViewModel(
 sealed class ReservationUiState {
     object Idle : ReservationUiState()
     object Loading : ReservationUiState()
-    data class Ready(val page: StufoodRepository.ReservationPage) : ReservationUiState()
+    data class Ready(val page: ReservationPage) : ReservationUiState()
     /** Keeps the previous page visible (dimmed) while a page-wide postback is in flight. */
-    data class Working(val previousPage: StufoodRepository.ReservationPage) : ReservationUiState()
+    data class Working(val previousPage: ReservationPage) : ReservationUiState()
 }
+
+

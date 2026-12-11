@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.mums.stufood.BananiteApp
 import ir.mums.stufood.data.StufoodRepository
+import ir.mums.stufood.data.auth.LoginResult
 import ir.mums.stufood.data.UserPrefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -134,7 +135,7 @@ class LoginViewModel(
         viewModelScope.launch {
             try {
                 when (val result = repo.login(user, pass, cap)) {
-                    is StufoodRepository.LoginResult.Success -> {
+                    is LoginResult.Success -> {
                         prefs.saveCredentials(user, pass, _rememberMe.value)
                         _errorMessage.value = null
                         _captcha.value = ""
@@ -143,7 +144,7 @@ class LoginViewModel(
                         _uiState.value = LoginUiState.Success
                         onLoggedIn()
                     }
-                    is StufoodRepository.LoginResult.Failure -> {
+                    is LoginResult.Failure -> {
                         fail(result.message)
                         _captcha.value = ""
                         loadLoginPage()
@@ -169,3 +170,5 @@ sealed class LoginUiState {
     /** Login succeeded — UI should navigate away. */
     object Success : LoginUiState()
 }
+
+

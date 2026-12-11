@@ -47,6 +47,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import ir.mums.stufood.ui.navigation.Screen
 import ir.mums.stufood.ui.screens.*
+import ir.mums.stufood.ui.screens.reservation.ReservationHost
 import ir.mums.stufood.ui.theme.BananiteTheme
 import ir.mums.stufood.data.UpdateManager
 import ir.mums.stufood.ui.components.ObtainiumAccent
@@ -144,7 +145,7 @@ private fun App() {
                     if (target == Screen.NotificationSettings) notificationOrigin = Screen.Settings
                     currentScreen = if (target == Screen.Home) settingsOrigin else target
                 })
-                Screen.Reservation -> ReservationScreen(onBack = { currentScreen = Screen.Home })
+                Screen.Reservation -> ReservationHost(onBack = { currentScreen = Screen.Home })
                 Screen.ThemeSettings -> ThemeSettingsScreen(onBack = { currentScreen = Screen.Settings })
                 Screen.NotificationSettings -> NotificationSettingsScreen(onBack = { currentScreen = notificationOrigin })
                 Screen.AnimationSettings -> AnimationSettingsScreen(onBack = { currentScreen = Screen.Settings })
@@ -250,3 +251,5 @@ private fun UpdatePrompt() {
         }
     }
 }
+
+

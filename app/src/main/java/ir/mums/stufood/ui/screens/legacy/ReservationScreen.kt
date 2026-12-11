@@ -1,4 +1,4 @@
-package ir.mums.stufood.ui.screens
+package ir.mums.stufood.ui.screens.legacy
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -108,11 +108,11 @@ import ir.mums.stufood.ui.components.LoadingDots
 import ir.mums.stufood.ui.components.MultiScriptText
 import ir.mums.stufood.ui.components.HapticType
 import ir.mums.stufood.ui.components.rememberHapticFeedback
-import ir.mums.stufood.data.StufoodRepository.DayInfo
-import ir.mums.stufood.data.StufoodRepository.DayStatus
-import ir.mums.stufood.data.StufoodRepository.DietOption
-import ir.mums.stufood.data.StufoodRepository.ExchangeDialogData
-import ir.mums.stufood.data.StufoodRepository.ReservationPage
+import ir.mums.stufood.data.legacy.DayInfo
+import ir.mums.stufood.data.legacy.DayStatus
+import ir.mums.stufood.data.legacy.DietOption
+import ir.mums.stufood.data.legacy.ExchangeDialogData
+import ir.mums.stufood.data.legacy.ReservationPage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay // Required for the loading heartbeat
@@ -1322,3 +1322,5 @@ private fun DropdownField(
         }
     }
 }
+
+
