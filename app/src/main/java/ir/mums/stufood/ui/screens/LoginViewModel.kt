@@ -12,6 +12,7 @@ import ir.mums.stufood.data.auth.LoginResult
 import ir.mums.stufood.data.UserPrefs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
@@ -139,8 +140,12 @@ class LoginViewModel(
                         prefs.saveCredentials(user, pass, _rememberMe.value)
                         _errorMessage.value = null
                         _captcha.value = ""
-                        runCatching { repo.fetchStudentFullName() }
-                            .onFailure { t -> Log.e(TAG, "Failed to pre-fetch student name after login", t) }
+                        // The name is only shown by the Home welcome banner. With that toggle off,
+                        // skip the extra request so login finishes faster.
+                        if (prefs.welcomeNameEnabled.first()) {
+                            runCatching { repo.fetchStudentFullName() }
+                                .onFailure { t -> Log.e(TAG, "Failed to pre-fetch student name after login", t) }
+                        }
                         _uiState.value = LoginUiState.Success
                         onLoggedIn()
                     }

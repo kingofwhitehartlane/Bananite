@@ -166,7 +166,7 @@ class LegacyReservationApi(private val http: StufoodHttp) {
         }.toString()
 
         val request = Request.Builder()
-            .url("$StufoodEndpoints.LEGACY_RESERVATION/GetSelfData")
+            .url("${StufoodEndpoints.LEGACY_RESERVATION}/GetSelfData")
             .header("Content-Type", "application/json; charset=utf-8")
             .header("X-Requested-With", "XMLHttpRequest")
             .header("Referer", StufoodEndpoints.LEGACY_RESERVATION)
@@ -193,7 +193,7 @@ class LegacyReservationApi(private val http: StufoodHttp) {
         }.toString()
 
         val request = Request.Builder()
-            .url("$StufoodEndpoints.LEGACY_RESERVATION/GetFoodData")
+            .url("${StufoodEndpoints.LEGACY_RESERVATION}/GetFoodData")
             .header("Content-Type", "application/json; charset=utf-8")
             .header("X-Requested-With", "XMLHttpRequest")
             .header("Referer", StufoodEndpoints.LEGACY_RESERVATION)

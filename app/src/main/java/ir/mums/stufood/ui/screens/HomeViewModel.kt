@@ -7,6 +7,7 @@ import ir.mums.stufood.data.StufoodRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -50,6 +51,8 @@ class HomeViewModel(
         // If it's null (edge case), we fetch it.
         if (repo.studentName.value == null) {
             viewModelScope.launch {
+                // Welcome name turned off: nothing shows the name, so don't fetch it.
+                if (!BananiteApp.instance.userPrefs.welcomeNameEnabled.first()) return@launch
                 try {
                     repo.fetchStudentFullName()
                 } catch (t: Throwable) {
