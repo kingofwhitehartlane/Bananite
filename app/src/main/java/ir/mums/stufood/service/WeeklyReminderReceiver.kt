@@ -47,7 +47,13 @@ class WeeklyReminderReceiver : BroadcastReceiver() {
 
                     WeeklyReminder.ACTION_SKIP_NEXT -> {
                         // Notification button is now "Mute 1 week".
-                        prefs.saveWeekReminderMutedUntil(WeeklyReminder.muteUntilForWeeks(1))
+                        val mutedUntil = WeeklyReminder.muteUntilForWeeks(
+                            weeks = 1,
+                            day = prefs.weekReminderDay.first(),
+                            hour = prefs.weekReminderHour.first(),
+                            minute = prefs.weekReminderMinute.first()
+                        )
+                        prefs.saveWeekReminderMutedUntil(mutedUntil)
                         prefs.saveWeekReminderSkipNext(false)
                         WeeklyReminder.dismiss(app)
                     }
