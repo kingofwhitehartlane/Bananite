@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,7 +18,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.mums.stufood.ui.components.HapticType
 import ir.mums.stufood.ui.components.rememberHapticFeedback
 import ir.mums.stufood.ui.theme.PersianFontOptions
-
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -171,7 +171,7 @@ fun ThemeSettingsScreen(
                         label = { Text("Palette Style") },
                         leadingIcon = { PaletteDots(palettePreviewColors(colorScheme, isDarkMode)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor()
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
                     )
                     ExposedDropdownMenu(
                         expanded = expanded,
@@ -220,7 +220,7 @@ fun ThemeSettingsScreen(
                         readOnly = true,
                         label = { Text("Font") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = fontExpanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor()
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
                     )
                     ExposedDropdownMenu(
                         expanded = fontExpanded,
