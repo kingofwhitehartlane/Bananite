@@ -104,7 +104,7 @@ object WeeklyReminder {
             .setAutoCancel(true)
             .setContentIntent(open)
             .addAction(0, "Open app", open)
-            .addAction(0, "Mute 1 week", skip).addAction(0, "Skip next week", skip)
+            .addAction(0, "Mute 1 week", skip)
             .build()
         nm.notify(NOTIF_ID, n)
     }
@@ -128,16 +128,25 @@ object WeeklyReminder {
     }
 
     /**
-    * Mutes reminders for N weeks from [fromMillis].
+    * Mutes the next [weeks] scheduled reminders starting from [now].
     *
-    * The extra 23-hour buffer matters: the alarm is inexact and may fire late,
-    * and the notification action should reliably swallow the next weekly firing.
+    * Adds a 2-hour buffer after the last skipped slot so an inexact alarm delayed
+    * by Doze is still reliably swallowed, without ever overlapping the week after.
     */
-    fun muteUntilForWeeks(weeks: Int, fromMillis: Long = System.currentTimeMillis()): Long {
+    fun muteUntilForWeeks(
+        weeks: Int,
+        day: Int,
+        hour: Int,
+        minute: Int,
+        now: ZonedDateTime = ZonedDateTime.now(TEHRAN)
+    ): Long {
         if (weeks <= 0) return 0L
-        return fromMillis +
-                weeks.toLong() * 7L * 24L * 60L * 60L * 1000L +
-                23L * 60L * 60L * 1000L
+        val firstSkipped = ZonedDateTime.ofInstant(
+            Instant.ofEpochMilli(nextTriggerMillis(day, hour, minute, now)),
+            TEHRAN
+        )
+        val lastSkipped = firstSkipped.plusWeeks((weeks - 1).toLong())
+        return lastSkipped.plusHours(2).toInstant().toEpochMilli()
     }
 
     /** Next reminder strictly after [fromMillis]. */

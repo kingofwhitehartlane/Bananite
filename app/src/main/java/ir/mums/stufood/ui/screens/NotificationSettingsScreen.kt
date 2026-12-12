@@ -60,7 +60,6 @@ import java.util.Locale
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
@@ -416,8 +415,8 @@ private fun StatusLine(text: String, action: String, onAction: () -> Unit) {
 
 @Composable
 private fun InfoLine(text: String) {
-    Text(
-        text,
+    MultiScriptText(
+        text = text,
         modifier = Modifier.fillMaxWidth().padding(start = 56.dp, end = 16.dp, bottom = 12.dp),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant

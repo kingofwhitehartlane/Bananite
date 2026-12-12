@@ -273,6 +273,7 @@ class UserPrefs(private val context: Context) {
             prefs.remove(WEEK_REMINDER_HOUR)
             prefs.remove(WEEK_REMINDER_MINUTE)
             prefs.remove(WEEK_REMINDER_SKIP_NEXT)
+            prefs.remove(WEEK_REMINDER_MUTED_UNTIL)
             // Intentionally NOT removing HAPTIC_ENABLED so the master switch remains accessible
         }
     }

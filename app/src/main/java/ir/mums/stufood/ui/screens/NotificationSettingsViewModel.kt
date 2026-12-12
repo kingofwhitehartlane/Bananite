@@ -56,7 +56,12 @@ class NotificationSettingsViewModel(
     fun setWeekReminderSkipNext(skip: Boolean) { viewModelScope.launch { prefs.saveWeekReminderSkipNext(skip) } }
     fun setWeekReminderMutedWeeks(weeks: Int) {
         viewModelScope.launch {
-            val until = WeeklyReminder.muteUntilForWeeks(weeks.coerceIn(0, 5))
+            val until = WeeklyReminder.muteUntilForWeeks(
+                weeks = weeks.coerceIn(0, 5),
+                day = prefs.weekReminderDay.first(),
+                hour = prefs.weekReminderHour.first(),
+                minute = prefs.weekReminderMinute.first()
+            )
             prefs.saveWeekReminderMutedUntil(until)
 
             // The new mute model replaces the old one-shot skip flag.
