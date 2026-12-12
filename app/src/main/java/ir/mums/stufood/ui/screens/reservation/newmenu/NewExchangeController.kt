@@ -32,6 +32,8 @@ internal class NewExchangeController(
      * week reload). This returns the newest copy of the same reservation.
      */
     private val freshFood: (dayIndex: Int, food: NewFood) -> NewFood,
+    /** False while the day's foods are being reloaded (then [freshFood] has nothing to return). */
+    private val isDayReady: (dayIndex: Int) -> Boolean,
     /** Called after a successful request so the host can reload the week. */
     private val onCompleted: (dayIndex: Int, message: String?) -> Unit
 ) {
@@ -111,6 +113,10 @@ internal class NewExchangeController(
     fun confirm() {
         val s = _state.value ?: return
         if (s.busy) return
+        if (!isDayReady(s.dayIndex)) {
+            update { it.copy(error = "غذاها در حال بارگذاری است؛ چند لحظه بعد دوباره تلاش کنید.") }
+            return
+        }
         val number = s.studentNumber.trim()
         val food = freshFood(s.dayIndex, s.food)
 

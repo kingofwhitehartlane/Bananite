@@ -550,6 +550,10 @@ class BuyFoodViewModel(
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: SessionExpiredException) {
+                // fetchShell / postPageMethod throw this when the site answers with the login page.
+                Log.w(TAG, "food list: session expired", e)
+                _state.update { it.copy(foodPicker = FoodPickerState(message = SESSION_MSG)) }
             } catch (t: Throwable) {
                 Log.e(TAG, "food list failed", t)
                 _state.update { it.copy(foodPicker = FoodPickerState(message = FRIENDLY_ERROR)) }

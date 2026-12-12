@@ -70,6 +70,7 @@ class NewReservationViewModel(
         api = api,
         scope = viewModelScope,
         freshFood = ::freshFood,
+        isDayReady = ::isDayReady,
         onCompleted = { dayIndex, message ->
             message?.let(::post)
             reloadAfterAction(dayIndex)
@@ -416,15 +417,21 @@ class NewReservationViewModel(
         val ui = dayUi(pending.dayIndex) ?: return
         val mealId = _state.value.mealId
         when (pending) {
-            is PendingConfirmation.CancelReservation -> runDayAction(
-                pending.dayIndex, reloadOnFailure = false,
-                okText = "رزرو غذا لغو شد.", failText = "لغو رزرو ناموفق بود."
-            ) { api.cancelReservation(pending.food) }
+            is PendingConfirmation.CancelReservation -> {
+                if (!dayReadyOrWarn(pending.dayIndex)) return
+                runDayAction(
+                    pending.dayIndex, reloadOnFailure = false,
+                    okText = "رزرو غذا لغو شد.", failText = "لغو رزرو ناموفق بود."
+                ) { api.cancelReservation(freshFood(pending.dayIndex, pending.food)) }
+            }
 
-            is PendingConfirmation.CancelExchange -> runDayAction(
-                pending.dayIndex, reloadOnFailure = false,
-                okText = "درخواست فروش غذا لغو شد.", failText = "لغو درخواست فروش ناموفق بود."
-            ) { api.cancelSellFood(freshFood(pending.dayIndex, pending.food), ui.day.date) }
+            is PendingConfirmation.CancelExchange -> {
+                if (!dayReadyOrWarn(pending.dayIndex)) return
+                runDayAction(
+                    pending.dayIndex, reloadOnFailure = false,
+                    okText = "درخواست فروش غذا لغو شد.", failText = "لغو درخواست فروش ناموفق بود."
+                ) { api.cancelSellFood(freshFood(pending.dayIndex, pending.food), ui.day.date) }
+            }
 
             is PendingConfirmation.Deliver -> runDayAction(
                 pending.dayIndex, reloadOnFailure = false,
@@ -570,6 +577,16 @@ class NewReservationViewModel(
     /** The newest copy of [old] (same reservation) from the loaded day; its token may have rotated. */
     private fun freshFood(index: Int, old: NewFood): NewFood =
         dayUi(index)?.foods?.firstOrNull { it.id == old.id && it.bsid == old.bsid } ?: old
+
+    /**
+     * True when the day's foods are on screen. While a week reload is running the day has no
+     * foods, so [freshFood] could only hand back the copy the dialog was opened with, whose
+     * token the reload has already replaced.
+     */
+    private fun isDayReady(index: Int): Boolean = dayUi(index)?.foodsPhase == FoodsPhase.LOADED
+
+    private fun dayReadyOrWarn(index: Int): Boolean =
+        isDayReady(index).also { ready -> if (!ready) post("غذاها در حال بارگذاری است؛ چند لحظه بعد دوباره تلاش کنید.") }
 
     private fun dayUi(index: Int): NewDayUi? = _state.value.days.firstOrNull { it.index == index }
 
