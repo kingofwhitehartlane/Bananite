@@ -12,6 +12,7 @@ import ir.mums.stufood.R
 import kotlinx.coroutines.flow.first
 import java.time.DayOfWeek
 import java.time.ZoneId
+import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.temporal.TemporalAdjusters
 
@@ -103,7 +104,7 @@ object WeeklyReminder {
             .setAutoCancel(true)
             .setContentIntent(open)
             .addAction(0, "Open app", open)
-            .addAction(0, "Skip next week", skip)
+            .addAction(0, "Mute 1 week", skip).addAction(0, "Skip next week", skip)
             .build()
         nm.notify(NOTIF_ID, n)
     }
@@ -125,4 +126,27 @@ object WeeklyReminder {
         } ?: return null
         return PendingIntent.getActivity(ctx, REQ_OPEN, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
+
+    /**
+    * Mutes reminders for N weeks from [fromMillis].
+    *
+    * The extra 23-hour buffer matters: the alarm is inexact and may fire late,
+    * and the notification action should reliably swallow the next weekly firing.
+    */
+    fun muteUntilForWeeks(weeks: Int, fromMillis: Long = System.currentTimeMillis()): Long {
+        if (weeks <= 0) return 0L
+        return fromMillis +
+                weeks.toLong() * 7L * 24L * 60L * 60L * 1000L +
+                23L * 60L * 60L * 1000L
+    }
+
+    /** Next reminder strictly after [fromMillis]. */
+    fun nextTriggerMillis(day: Int, hour: Int, minute: Int, fromMillis: Long): Long =
+        nextTriggerMillis(
+            day = day,
+            hour = hour,
+            minute = minute,
+            now = ZonedDateTime.ofInstant(Instant.ofEpochMilli(fromMillis), TEHRAN)
+        )
+
 }

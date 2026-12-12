@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import ir.mums.stufood.BananiteApp
 import ir.mums.stufood.data.UserPrefs
 import ir.mums.stufood.service.LiveSupport
+import ir.mums.stufood.service.WeeklyReminder
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -34,6 +35,8 @@ class NotificationSettingsViewModel(
         prefs.weekReminderMinute.stateIn(viewModelScope, SharingStarted.Eagerly, UserPrefs.DEFAULT_WEEK_REMINDER_MINUTE)
     val weekReminderSkipNext: StateFlow<Boolean> =
         prefs.weekReminderSkipNext.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val weekReminderMutedUntil: StateFlow<Long> =
+        prefs.weekReminderMutedUntil.stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
     val hapticFeedbackEnabled: StateFlow<Boolean> =
         prefs.hapticFeedbackEnabled.stateIn(viewModelScope, SharingStarted.Lazily, true)
@@ -51,4 +54,13 @@ class NotificationSettingsViewModel(
         viewModelScope.launch { prefs.saveWeekReminderTime(day, hour, minute) }
     }
     fun setWeekReminderSkipNext(skip: Boolean) { viewModelScope.launch { prefs.saveWeekReminderSkipNext(skip) } }
+    fun setWeekReminderMutedWeeks(weeks: Int) {
+        viewModelScope.launch {
+            val until = WeeklyReminder.muteUntilForWeeks(weeks.coerceIn(0, 5))
+            prefs.saveWeekReminderMutedUntil(until)
+
+            // The new mute model replaces the old one-shot skip flag.
+            prefs.saveWeekReminderSkipNext(false)
+        }
+    }
 }

@@ -24,17 +24,34 @@ class WeeklyReminderReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     WeeklyReminder.ACTION_FIRE -> {
                         if (prefs.weekReminderEnabled.first()) {
-                            if (prefs.weekReminderSkipNext.first()) {
-                                prefs.saveWeekReminderSkipNext(false) // swallow this one, the next shows normally
+                            val now = System.currentTimeMillis()
+                            val mutedUntil = prefs.weekReminderMutedUntil.first()
+
+                            if (mutedUntil > now) {
+                                // Still muted: swallow this firing and keep the mute.
                             } else {
-                                WeeklyReminder.show(app)
+                                // Clear stale/expired mute, if any.
+                                if (mutedUntil != 0L) {
+                                    prefs.saveWeekReminderMutedUntil(0)
+                                }
+
+                                // Legacy one-week skip support.
+                                if (prefs.weekReminderSkipNext.first()) {
+                                    prefs.saveWeekReminderSkipNext(false)
+                                } else {
+                                    WeeklyReminder.show(app)
+                                }
                             }
                         }
                     }
+
                     WeeklyReminder.ACTION_SKIP_NEXT -> {
-                        prefs.saveWeekReminderSkipNext(true)
+                        // Notification button is now "Mute 1 week".
+                        prefs.saveWeekReminderMutedUntil(WeeklyReminder.muteUntilForWeeks(1))
+                        prefs.saveWeekReminderSkipNext(false)
                         WeeklyReminder.dismiss(app)
                     }
+
                     // BOOT_COMPLETED / MY_PACKAGE_REPLACED: nothing to do except re-arm below.
                 }
                 WeeklyReminder.reschedule(app)

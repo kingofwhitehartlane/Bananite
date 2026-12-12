@@ -103,6 +103,7 @@ class UserPrefs(private val context: Context) {
         private val WEEK_REMINDER_HOUR = intPreferencesKey("week_reminder_hour")
         private val WEEK_REMINDER_MINUTE = intPreferencesKey("week_reminder_minute")
         private val WEEK_REMINDER_SKIP_NEXT = booleanPreferencesKey("week_reminder_skip_next")
+        private val WEEK_REMINDER_MUTED_UNTIL = longPreferencesKey("week_reminder_muted_until")
 
         /** Default reminder slot: Wednesday (چهارشنبه) evening. Day index counts from Saturday. */
         const val DEFAULT_WEEK_REMINDER_DAY = 4
@@ -161,6 +162,9 @@ class UserPrefs(private val context: Context) {
         context.uiDataStore.data.map { it[WEEK_REMINDER_MINUTE] ?: DEFAULT_WEEK_REMINDER_MINUTE }
     /** The user tapped "Skip next week": the next scheduled reminder is swallowed once. */
     val weekReminderSkipNext: Flow<Boolean> = context.uiDataStore.data.map { it[WEEK_REMINDER_SKIP_NEXT] ?: false }
+    /** Weekly reminders are muted until this epoch ms. 0 = not muted. */
+    val weekReminderMutedUntil: Flow<Long> =
+        context.uiDataStore.data.map { it[WEEK_REMINDER_MUTED_UNTIL] ?: 0L }
 
     /** The first-time "set up background auto-search" popup was answered (or dismissed for good). */
     val setupPromptDone: Flow<Boolean> = context.uiDataStore.data.map { it[SETUP_PROMPT_DONE] ?: false }
@@ -218,7 +222,11 @@ class UserPrefs(private val context: Context) {
     suspend fun saveWeekReminderEnabled(enabled: Boolean) {
         context.uiDataStore.edit {
             it[WEEK_REMINDER_ENABLED] = enabled
-            if (!enabled) it.remove(WEEK_REMINDER_SKIP_NEXT) // a fresh start when it's turned back on
+            if (!enabled) {
+                // Fresh start when it is turned back on.
+                it.remove(WEEK_REMINDER_SKIP_NEXT)
+                it.remove(WEEK_REMINDER_MUTED_UNTIL)
+            }
         }
     }
     suspend fun saveWeekReminderTime(day: Int, hour: Int, minute: Int) {
@@ -229,7 +237,15 @@ class UserPrefs(private val context: Context) {
         }
     }
     suspend fun saveWeekReminderSkipNext(skip: Boolean) { context.uiDataStore.edit { it[WEEK_REMINDER_SKIP_NEXT] = skip } }
-
+    suspend fun saveWeekReminderMutedUntil(millis: Long) {
+        context.uiDataStore.edit {
+            if (millis > 0) {
+                it[WEEK_REMINDER_MUTED_UNTIL] = millis
+            } else {
+                it.remove(WEEK_REMINDER_MUTED_UNTIL)
+            }
+        }
+    }
     // -----------------------------------------------------------------------
     // RESET TO DEFAULTS (Preserves credentials, clears UI prefs)
     // -----------------------------------------------------------------------
@@ -294,6 +310,7 @@ class UserPrefs(private val context: Context) {
             prefs.remove(WEEK_REMINDER_HOUR)
             prefs.remove(WEEK_REMINDER_MINUTE)
             prefs.remove(WEEK_REMINDER_SKIP_NEXT)
+            prefs.remove(WEEK_REMINDER_MUTED_UNTIL)
         }
     }
 

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.mums.stufood.service.LiveSupport
+import ir.mums.stufood.service.WeeklyReminder
 import ir.mums.stufood.data.UserPrefs
 import ir.mums.stufood.ui.components.HapticType
 import ir.mums.stufood.ui.components.MultiScriptText
@@ -52,9 +53,15 @@ import ir.mums.stufood.ui.components.WeekdayTimePickerDialog
 import ir.mums.stufood.ui.components.NotificationSetup
 import ir.mums.stufood.ui.components.rememberHapticFeedback
 import ir.mums.stufood.ui.components.rememberNotificationSetup
+import ir.mums.stufood.ui.components.DropdownField
 import ir.mums.stufood.util.AppLinks
 import ir.mums.stufood.util.JalaliCalendar
 import java.util.Locale
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 /**
  * Settings > Notifications. One section for now ("Buy food"); more sections can be added below it.
@@ -73,7 +80,7 @@ fun NotificationSettingsScreen(
     val weekDay by vm.weekReminderDay.collectAsState()
     val weekHour by vm.weekReminderHour.collectAsState()
     val weekMinute by vm.weekReminderMinute.collectAsState()
-    val weekSkipNext by vm.weekReminderSkipNext.collectAsState()
+    val weekMutedUntil by vm.weekReminderMutedUntil.collectAsState()
     var showWeekPicker by remember { mutableStateOf(false) }
     val hapticEnabled by vm.hapticFeedbackEnabled.collectAsState()
     val haptic = rememberHapticFeedback(enabled = hapticEnabled)
@@ -81,6 +88,38 @@ fun NotificationSettingsScreen(
 
     val liveSupport = vm.liveSupport
     val live = liveSaved && liveSupport.supported
+
+    val now = remember(weekMutedUntil, weekDay, weekHour, weekMinute) {
+        System.currentTimeMillis()
+    }
+
+    val reminderMuted = weekEnabled && weekMutedUntil > now
+
+    val reenableAt = remember(weekMutedUntil, weekDay, weekHour, weekMinute) {
+        if (weekMutedUntil > now) {
+            WeeklyReminder.nextTriggerMillis(
+                day = weekDay,
+                hour = weekHour,
+                minute = weekMinute,
+                fromMillis = weekMutedUntil
+            )
+        } else {
+            0L
+        }
+    }
+
+    val daysLeft = if (reenableAt > now) {
+        TimeUnit.MILLISECONDS.toDays(reenableAt - now).toInt()
+    } else {
+        0
+    }
+
+    val daysLeftLabel = when {
+        !reminderMuted -> null
+        daysLeft <= 0 -> "less than a day left"
+        daysLeft == 1 -> "1 day left"
+        else -> "$daysLeft days left"
+    }
 
     Scaffold(
         topBar = {
@@ -227,12 +266,48 @@ fun NotificationSettingsScreen(
                             String.format(Locale.US, " · %02d:%02d", weekHour, weekMinute),
                         onClick = { haptic(HapticType.CLICK); showWeekPicker = true }
                     )
-                    if (weekSkipNext) {
-                        InfoLine("Next week's reminder is skipped. The next one comes in 2 weeks.")
+                    Divider()
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        DropdownField(
+                            label = "Mute reminders",
+                            options = listOf(
+                                "No mute" to "none",
+                                "Mute for 1 week" to "1",
+                                "Mute for 2 weeks" to "2",
+                                "Mute for 3 weeks" to "3",
+                                "Mute for 4 weeks" to "4",
+                                "Mute for 5 weeks" to "5"
+                            ),
+                            selectedValue = if (reminderMuted) "Muted" else "none",
+                            enabled = weekEnabled,
+                            onSelected = { value ->
+                                if (value == "none") {
+                                    vm.setWeekReminderMutedWeeks(0)
+                                } else {
+                                    value.toIntOrNull()?.let { vm.setWeekReminderMutedWeeks(it) }
+                                }
+                            },
+                            haptic = haptic
+                        )
+                    }
+
+                    if (reminderMuted && reenableAt > 0 && daysLeftLabel != null) {
+                        InfoLine("Auto-reopens on ${reminderDateLabel(reenableAt)} · $daysLeftLabel.")
+
                         TextButton(
-                            onClick = { haptic(HapticType.CLICK); vm.setWeekReminderSkipNext(false) },
-                            modifier = Modifier.padding(start = 48.dp)
-                        ) { Text("Undo skip") }
+                            onClick = {
+                                haptic(HapticType.CLICK)
+                                vm.setWeekReminderMutedWeeks(0)
+                            },
+                            modifier = Modifier.padding(start = 48.dp, bottom = 8.dp)
+                        ) {
+                            Text("Unmute now")
+                        }
                     }
                 }
             }
@@ -347,4 +422,14 @@ private fun InfoLine(text: String) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+}
+
+private fun reminderDateLabel(millis: Long): String {
+    val zone = ZoneId.of("Asia/Tehran")
+    val zdt = ZonedDateTime.ofInstant(Instant.ofEpochMilli(millis), zone)
+    val jalali = JalaliCalendar.gregorianToJalali(zdt.year, zdt.monthValue, zdt.dayOfMonth)
+
+    return "${JalaliCalendar.weekdayName(jalali.year, jalali.month, jalali.day)} " +
+            "${jalali.format()} · " +
+            String.format(Locale.US, "%02d:%02d", zdt.hour, zdt.minute)
 }
