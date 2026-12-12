@@ -95,12 +95,17 @@ class LoginViewModel(
                 val data = repo.fetchLoginPage()
                 val bitmap = data.captchaImage?.let { bytes ->
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                        ?: run {
+                            Log.w(TAG, "Captcha bytes could not be decoded as an image (${bytes.size} bytes)")
+                            null
+                        }
                 }
                 awaitMinimumSpinnerTime(startedAt)
                 if (bitmap != null) {
                     _uiState.value = LoginUiState.PageReady(captcha = bitmap)
                 } else {
-                    fail("Couldn't load captcha image. Tap retry.")
+                    // AuthApi already logged the details; say what was wrong, not just "failed".
+                    fail(data.problem ?: "Couldn't load captcha image. Tap retry.")
                     _uiState.value = LoginUiState.PageReady(captcha = null)
                 }
             } catch (e: CancellationException) {
