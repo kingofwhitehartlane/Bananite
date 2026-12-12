@@ -2,7 +2,7 @@
 
 How to clone, build, sign and release **Bananite**, a native Android app written in Kotlin with Jetpack Compose, Material 3, OkHttp and Jsoup.
 
-This guide is for contributors and anyone who wants to build the app from source. If you only want to *use* the app, grab an APK from the [Releases page](https://github.com/kingofwhitehartlane/Bananite/releases) (see the main [README](README.md)).
+This guide is for contributors and anyone who wants to build the app from source. If you only want to *use* the app, grab an APK from the [Releases page](https://github.com/kingofwhitehartlane/Bananite/releases) (see the main [README](../README.md)).
 
 ---
 
@@ -27,17 +27,17 @@ This guide is for contributors and anyone who wants to build the app from source
 | Tool | Version | Notes |
 | :--- | :--- | :--- |
 | **JDK** | 17 | Eclipse Temurin 17 / OpenJDK 17. Gradle and Kotlin both target Java 17. |
-| **Android SDK** | API 35 (`compileSdk` / `targetSdk`) | Build Tools 35.x. The app runs on Android 8.0+ (`minSdk` 26). |
-| **Gradle** | 8.10.2 | Provided by the Gradle Wrapper (`./gradlew`); no separate install needed. |
-| **Android Studio** | Ladybug (2024.2) or newer | Optional. Command-line builds work without it. |
+| **Android SDK** | API 36 (`compileSdk`), API 35 (`targetSdk`) | Install SDK Platform 36; Build Tools 35.x. The app runs on Android 8.0+ (`minSdk` 26). |
+| **Gradle** | 8.11.1 | Provided by the Gradle Wrapper (`./gradlew`); no separate install needed. Pinned by `gradle/wrapper/gradle-wrapper.properties`. |
+| **Android Studio** | Ladybug Feature Drop (2024.2.2) or newer | Optional. Command-line builds work without it. |
 
-Versions of everything else (AGP, Kotlin, Compose BOM, OkHttp, …) live in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
+Versions of everything else (AGP, Kotlin, Compose BOM, OkHttp, …) live in [`gradle/libs.versions.toml`](../gradle/libs.versions.toml).
 
 ---
 
 ## Project structure
 
-```
+```text
 Bananite/
 ├── .github/workflows/
 │   └── build.yml                 # Builds, signs and publishes a release on every push to main
@@ -61,12 +61,16 @@ Bananite/
 │           ├── font/             # Latin + Persian fonts
 │           ├── raw/              # Bundled TLS certificates for stufood.mums.ac.ir
 │           └── xml/              # network_security_config, backup rules
-├── release-notes/                # <major>.<minor>.md — bundled into the APK AND used as GitHub release body
+├── docs/
+│   ├── BUILD_README.md           # This guide
+│   ├── LIVE_NOTIFICATIONS.md
+│   ├── Obtainium.md
+│   ├── REMOVING_LEGACY_RESERVATION.md   # (exists too, optional to list)
+│   └── release-notes/            # <major>.<minor>.md — bundled into the APK AND used as GitHub release body
 ├── gradle/
 │   ├── libs.versions.toml        # Version catalog
+│   ├── version.properties        # majorMinor=1.4 (the patch number is added by CI)
 │   └── wrapper/                  # Gradle Wrapper
-├── version.properties            # majorMinor=1.3 (the patch number is added by CI)
-├── Obtainium.md                  # End-user guide for auto-updates via Obtainium
 ├── build.gradle.kts              # Root build script (plugin versions)
 └── settings.gradle.kts
 ```
@@ -217,7 +221,7 @@ Every push to `main` publishes a release, including docs-only pushes. Avoid push
 
 **`SDK location not found`** — create `local.properties` with `sdk.dir=…` or set `ANDROID_HOME`.
 
-**`Could not find or load main class org.gradle.wrapper.GradleWrapperMain`** — `gradle/wrapper/gradle-wrapper.jar` is missing. Regenerate it with a local Gradle install: `gradle wrapper --gradle-version 8.10.2`, then commit the jar.
+**`Could not find or load main class org.gradle.wrapper.GradleWrapperMain`** — `gradle/wrapper/gradle-wrapper.jar` is missing. Regenerate it with a local Gradle install: `gradle wrapper --gradle-version 8.11.1` (must match `distributionUrl` in `gradle/wrapper/gradle-wrapper.properties` — AGP 8.9 requires Gradle 8.11.1+), then commit the jar.
 
 **TLS / certificate errors when talking to the university server** — the bundled certificates in `app/src/main/res/raw/` (`stufood_ca1..3.pem`) are trusted in addition to the system store, via `network_security_config.xml`. `stufood_ca1` is the server's own leaf certificate and expires on **2027-02-24**; `ca2`/`ca3` are the Certum intermediate and root.
 
@@ -231,6 +235,6 @@ Every push to `main` publishes a release, including docs-only pushes. Avoid push
 
 ## License
 
-Bananite is released under the **GNU General Public License v3.0** — see [LICENSE](LICENSE).
+Bananite is released under the **GNU General Public License v3.0** — see [LICENSE](../LICENSE).
 
 Maintained by **kingofwhitehartlane**. This is an independent project, not affiliated with or endorsed by Mashhad University of Medical Sciences.

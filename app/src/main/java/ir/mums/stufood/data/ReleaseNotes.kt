@@ -6,7 +6,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Patch notes bundled into the APK. app/build.gradle.kts adds the repo's
- * `release-notes/` folder as an assets directory, so every `<major>.<minor>.md`
+ * `docs/release-notes/` folder as an assets directory, so every `<major>.<minor>.md`
  * file there (1.0.md, 1.1.md, ...) shows up here automatically on the next build.
  */
 object ReleaseNotes {

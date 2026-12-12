@@ -84,7 +84,7 @@ android {
         buildConfig = true
     }
 
-    // Bundle the repo's release-notes/*.md so the app can show patch notes offline.
+    // Bundle the repo's docs/release-notes/*.md so the app can show patch notes offline.
     sourceSets {
         getByName("main").assets.srcDir(rootProject.file("docs/release-notes"))
     }

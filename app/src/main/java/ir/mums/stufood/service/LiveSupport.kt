@@ -7,7 +7,7 @@ import android.os.Build
  *
  * It needs Android 16 (Live Updates) AND a phone maker that lets third-party apps use its
  * live island. Xiaomi / Huawei gate theirs behind partner portals; Honor and Transsion brands
- * keep theirs system-only. See LIVE_NOTIFICATIONS.md.
+ * keep theirs system-only. See docs/LIVE_NOTIFICATIONS.md.
  */
 object LiveSupport {
 

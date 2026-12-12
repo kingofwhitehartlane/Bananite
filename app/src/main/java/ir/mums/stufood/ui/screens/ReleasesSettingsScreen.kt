@@ -253,7 +253,7 @@ private fun UpdateCard(vm: SettingsViewModel, haptic: (HapticType) -> Unit) {
 
 /**
  * Collapsed by default. Holds the GitHub Releases card and the patch notes
- * (bundled from the repo's release-notes folder).
+ * (bundled from the repo's docs/release-notes folder).
  */
 @Composable
 private fun ReleaseHistoryCard(
