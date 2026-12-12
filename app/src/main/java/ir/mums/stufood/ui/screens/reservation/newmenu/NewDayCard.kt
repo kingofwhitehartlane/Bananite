@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -11,37 +12,40 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import ir.mums.stufood.ui.components.LoadingDots
-import ir.mums.stufood.ui.components.MultiScriptText
-import ir.mums.stufood.ui.components.HapticType
 import ir.mums.stufood.data.reservation.NewDayHeader
 import ir.mums.stufood.ui.components.DropdownField
+import ir.mums.stufood.ui.components.HapticType
+import ir.mums.stufood.ui.components.LoadingDots
+import ir.mums.stufood.ui.components.MultiScriptText
 
 @Composable
 internal fun NewDayCard(
@@ -53,6 +57,9 @@ internal fun NewDayCard(
     bounceParams: NewBounceParams,
     haptic: (HapticType) -> Unit
 ) {
+    // Food cards show the site's (always Persian) data, so they are laid out right-to-left:
+    // date + lock on the right, status badge on the left, radios on the right.
+    NewRtl {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -62,20 +69,23 @@ internal fun NewDayCard(
                     stiffness = bounceParams.dayCardStiffness
                 )
             ),
-        elevation = CardDefaults.cardElevation(4.dp)
+        elevation = CardDefaults.cardElevation(4.dp),
+        // Today's card is outlined so it can be found at a glance.
+        border = if (day.isToday) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // ---- Header: date (+ lock icon) on the left, status badge (or a busy
-            // spinner while this specific day is mid-postback) on the right ----
+            // ---- Header: date (+ lock icon, + "today" chip) at the start, status badge
+            // (or a busy spinner while this specific day is mid-postback) at the end ----
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -83,17 +93,32 @@ internal fun NewDayCard(
                     if (day.day.isPast || !day.day.canReserve) {
                         Icon(
                             Icons.Default.Lock,
-                            contentDescription = "Locked",
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.height(16.dp)
+                            contentDescription = "قفل شده",
+                            // Past days are simply over: neutral. Only a missed cutoff is "error".
+                            tint = if (day.day.isPast) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(16.dp)
                         )
+                    }
+                    if (day.isToday) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            shape = CircleShape
+                        ) {
+                            MultiScriptText(
+                                "امروز",
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 }
                 if (isBusy) {
                     LoadingDots(dotSize = 5.dp)
                 } else {
-                    day.day.header?.label?.let { badge ->
-                        NewStatusBadgeChip(text = badge)
+                    day.day.header?.let { header ->
+                        NewStatusBadgeChip(header = header)
                     }
                 }
             }
@@ -121,7 +146,7 @@ internal fun NewDayCard(
                         (fadeIn(tween(220, delayMillis = 90)) + 
                         scaleIn(
                             animationSpec = softSpring,
-                            initialScale = 0.95f // Reduced zoom displacement (5% vs 8%)
+                            initialScale = bounceParams.scaleInInitial
                         ))
                             .togetherWith(fadeOut(tween(90)))
                             .using(
@@ -149,6 +174,7 @@ internal fun NewDayCard(
                 )
             }
         }
+    }
     }
 }
 
@@ -223,7 +249,6 @@ private fun NewDayBody(
                         onSelected = { vm.changeSelf(ui.index, it.toIntOrNull() ?: 0) },
                         haptic = haptic
                     )
-                    Spacer(Modifier.height(4.dp))
                 }
                 if (ui.subSelfOptions.isNotEmpty()) {
                     val subChoices = remember(ui.subSelfOptions) {
@@ -237,7 +262,6 @@ private fun NewDayBody(
                         onSelected = { vm.changeSubSelf(ui.index, it.toIntOrNull() ?: 0) },
                         haptic = haptic
                     )
-                    Spacer(Modifier.height(4.dp))
                 }
 
                 when (ui.foodsPhase) {
@@ -259,7 +283,7 @@ private fun NewDayBody(
                         TextButton(onClick = {
                             haptic(HapticType.CLICK)
                             vm.retryDay(ui.index)
-                        }) { Text("Retry") }
+                        }) { MultiScriptText("تلاش مجدد") }
                     }
 
                     FoodsPhase.LOADED -> if (ui.foods.isEmpty()) {
@@ -298,36 +322,46 @@ private fun NewDayFooter(ui: NewDayUi, enabled: Boolean, vm: NewReservationViewM
     val showComment = vm.commentBsid(ui) > 0
     if (!showDeliver && !showReject && !showComment) return
 
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Equal-height buttons even if one label wraps to two lines.
+    Row(
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         if (showDeliver) {
             OutlinedButton(
                 onClick = { haptic(HapticType.CLICK); vm.requestDeliver(ui.index) },
                 enabled = enabled,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
                 contentPadding = PaddingValues(horizontal = 8.dp)
-            ) { MultiScriptText("تحویل غذا") }
+            ) { FooterLabel("تحویل غذا") }
         }
         if (showReject) {
             OutlinedButton(
                 onClick = { haptic(HapticType.CLICK); vm.requestRejectDelivery(ui.index) },
                 enabled = enabled,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
                 contentPadding = PaddingValues(horizontal = 8.dp)
-            ) { MultiScriptText("عدم تحویل غذا") }
+            ) { FooterLabel("عدم تحویل غذا") }
         }
         if (showComment) {
             OutlinedButton(
                 onClick = { haptic(HapticType.CLICK); vm.openComment(ui.index) },
                 enabled = enabled,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
                 contentPadding = PaddingValues(horizontal = 8.dp)
-            ) { MultiScriptText("ثبت نظر") }
+            ) { FooterLabel("ثبت نظر") }
         }
     }
 }
+
+@Composable
+private fun FooterLabel(text: String) =
+    MultiScriptText(text, style = LocalTextStyle.current.copy(textAlign = TextAlign.Center))
 
 @Composable
 private fun selfChoices(ui: NewDayUi): List<Pair<String, String>> =
     remember(ui.day.selfOptions) {
         listOf("انتخاب سلف" to "0") + ui.day.selfOptions.map { it.name to it.id.toString() }
     }
+
+

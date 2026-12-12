@@ -73,6 +73,7 @@ import ir.mums.stufood.ui.components.MultiScriptText
 import ir.mums.stufood.ui.components.HapticType
 import ir.mums.stufood.ui.components.rememberHapticFeedback
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Button
 
@@ -211,42 +212,22 @@ fun NewReservationScreen(
     }
 
     (confirmation as? PendingConfirmation.CancelReservation)?.let {
-        AlertDialog(
-            onDismissRequest = vm::dismissConfirmation,
-            title = { MultiScriptText("کنسل رزرو") },
-            text = { MultiScriptText("آیا از کنسل کردن غذا اطمینان دارید؟") },
-            confirmButton = {
-                TextButton(onClick = {
-                    haptic(HapticType.HEAVY)
-                    vm.confirm()
-                }) { MultiScriptText("بله") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    haptic(HapticType.CLICK)
-                    vm.dismissConfirmation()
-                }) { MultiScriptText("خیر") }
-            }
+        NewDeliveryConfirmDialog(
+            title = "کنسل رزرو",
+            text = "آیا از کنسل کردن غذا اطمینان دارید؟",
+            onConfirm = vm::confirm,
+            onDismiss = vm::dismissConfirmation,
+            haptic = haptic
         )
     }
 
     (confirmation as? PendingConfirmation.CancelExchange)?.let {
-        AlertDialog(
-            onDismissRequest = vm::dismissConfirmation,
-            title = { MultiScriptText("لغو درخواست تبادل") }, 
-            text = { MultiScriptText("آیا از لغو درخواست تبادل این غذا مطمئن هستید؟") },
-            confirmButton = {
-                TextButton(onClick = {
-                    haptic(HapticType.HEAVY)
-                    vm.confirm()
-                }) { MultiScriptText("بله") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    haptic(HapticType.CLICK)
-                    vm.dismissConfirmation()
-                }) { MultiScriptText("خیر") }
-            }
+        NewDeliveryConfirmDialog(
+            title = "لغو درخواست تبادل",
+            text = "آیا از لغو درخواست تبادل این غذا مطمئن هستید؟",
+            onConfirm = vm::confirm,
+            onDismiss = vm::dismissConfirmation,
+            haptic = haptic
         )
     }
 
@@ -363,7 +344,11 @@ fun NewReservationScreen(
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
             if (state.phase != PagePhase.READY) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                // Scrollable (even though nothing overflows) so pull-to-refresh also works here.
+                Box(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.Center
+                ) {
                     if (state.phase == PagePhase.FAILED) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -516,3 +501,5 @@ fun NewReservationScreen(
     }
     }
 }
+
+

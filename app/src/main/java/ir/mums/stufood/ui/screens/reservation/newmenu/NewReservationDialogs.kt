@@ -21,7 +21,7 @@ import ir.mums.stufood.ui.components.HapticType
 import ir.mums.stufood.ui.components.LoadingDots
 import ir.mums.stufood.ui.components.MultiScriptText
 
-/** Yes/no prompt for delivery / non-delivery, same style as the old menu's cancel prompts. */
+/** Yes/no prompt (cancel reservation / cancel exchange / deliver / reject delivery). */
 @Composable
 internal fun NewDeliveryConfirmDialog(
     title: String,
@@ -30,23 +30,26 @@ internal fun NewDeliveryConfirmDialog(
     onDismiss: () -> Unit,
     haptic: (HapticType) -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { MultiScriptText(title) },
-        text = { MultiScriptText(text) },
-        confirmButton = {
-            TextButton(onClick = {
-                haptic(HapticType.HEAVY)
-                onConfirm()
-            }) { MultiScriptText("بله") }
-        },
-        dismissButton = {
-            TextButton(onClick = {
-                haptic(HapticType.CLICK)
-                onDismiss()
-            }) { MultiScriptText("خیر") }
-        }
-    )
+    // RTL like the exchange and comment dialogs (all of them show Persian text).
+    NewRtl {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { MultiScriptText(title) },
+            text = { MultiScriptText(text) },
+            confirmButton = {
+                TextButton(onClick = {
+                    haptic(HapticType.HEAVY)
+                    onConfirm()
+                }) { MultiScriptText("بله") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    haptic(HapticType.CLICK)
+                    onDismiss()
+                }) { MultiScriptText("خیر") }
+            }
+        )
+    }
 }
 
 /** "ثبت نظر": title, subject and text for a food that was received today. */
@@ -114,3 +117,5 @@ internal fun NewCommentDialog(
         )
     }
 }
+
+

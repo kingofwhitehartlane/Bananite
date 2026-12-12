@@ -1,11 +1,11 @@
 package ir.mums.stufood.ui.screens.reservation.newmenu
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -21,7 +21,10 @@ import ir.mums.stufood.ui.components.MultiScriptText
 @Composable
 internal fun NewWeekSummaryCard(summary: SummaryState) {
     Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(4.dp)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            modifier = Modifier.padding(16.dp).animateContentSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             MultiScriptText("خلاصه رزروهای هفته", style = MaterialTheme.typography.titleMedium)
             HorizontalDivider()
             when (summary) {
@@ -46,12 +49,19 @@ internal fun NewWeekSummaryCard(summary: SummaryState) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    summary.items.forEach { item ->
+                    summary.items.forEachIndexed { index, item ->
+                        if (index > 0) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                        }
                         Column {
                             MultiScriptText("${item.dayName} ${item.date}", style = MaterialTheme.typography.titleSmall)
+                            val reserved = item.dietName.isNotBlank()
                             MultiScriptText(
-                                item.dietName.ifBlank { "رزرو نشده" },
-                                style = MaterialTheme.typography.bodyMedium
+                                if (reserved) item.dietName else "رزرو نشده",
+                                style = MaterialTheme.typography.bodyMedium,
+                                // "Nothing reserved" reads as secondary, reserved food as primary.
+                                color = if (reserved) MaterialTheme.colorScheme.onSurface
+                                else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             item.selfName?.let {
                                 MultiScriptText(

@@ -1,6 +1,19 @@
 package ir.mums.stufood.ui.screens.reservation.newmenu
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.alpha
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -36,6 +49,7 @@ import ir.mums.stufood.ui.components.MultiScriptText
 import ir.mums.stufood.ui.components.HapticType
 import androidx.compose.material.icons.filled.History
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import ir.mums.stufood.data.reservation.WeekMath
 import ir.mums.stufood.ui.components.DropdownField
 
@@ -55,21 +69,28 @@ internal fun NewReservationContent(
     // specific busy day shows a visible spinner.
     val controlsEnabled = !dimmed && busyDayIndex == null
 
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        if (dimmed && status != null) {
+    // Keeps the last status text on screen while the status line animates out.
+    var lastStatus by remember { mutableStateOf("") }
+    LaunchedEffect(status) { if (status != null) lastStatus = status }
+
+    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+        // Status line slides in/out instead of popping and shoving the cards down.
+        AnimatedVisibility(
+            visible = dimmed && status != null,
+            enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+            exit = fadeOut(tween(120)) + shrinkVertically(tween(180))
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 LoadingDots(dotSize = 5.dp)
-                MultiScriptText(status, style = MaterialTheme.typography.bodySmall)
+                MultiScriptText(status ?: lastStatus, style = MaterialTheme.typography.bodySmall)
             }
         }
 
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // ---- Meal + week navigation ----
         Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(4.dp)) {
             Column(modifier = Modifier.padding(16.dp).animateContentSize()) {
@@ -104,7 +125,7 @@ internal fun NewReservationContent(
                     ) {
                         Icon(Icons.Default.ChevronLeft, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
-                        Text(text = "Previous week", maxLines = 1, softWrap = false)
+                        Text(text = "Previous week", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
 
                     OutlinedButton(
@@ -116,36 +137,57 @@ internal fun NewReservationContent(
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 8.dp)
                     ) {
-                        Text(text = "Next week", maxLines = 1, softWrap = false)
+                        Text(text = "Next week", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.width(4.dp))
                         Icon(Icons.Default.ChevronRight, contentDescription = null)
                     }
                 }
-                Text(
-                    WeekMath.jalaliRangeLabel(state.weekStart),
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = { 
-                        haptic(HapticType.CLICK)
-                        vm.currentWeek() 
+                // The range slides in the direction you navigated.
+                AnimatedContent(
+                    targetState = state.weekStart,
+                    transitionSpec = {
+                        val dir = if (targetState.isAfter(initialState)) 1 else -1
+                        (slideInHorizontally(tween(260)) { w -> w * dir / 3 } + fadeIn(tween(260)))
+                            .togetherWith(slideOutHorizontally(tween(260)) { w -> -w * dir / 3 } + fadeOut(tween(120)))
                     },
-                    enabled = controlsEnabled,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    label = "weekRange"
+                ) { weekStart ->
+                    Text(
+                        WeekMath.jalaliRangeLabel(weekStart),
+                        style = MaterialTheme.typography.titleMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                AnimatedVisibility(
+                    visible = !state.isCurrentWeek,
+                    enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+                    exit = fadeOut(tween(120)) + shrinkVertically(tween(180))
                 ) {
-                    Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Jump to today")
+                    Column {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                haptic(HapticType.CLICK)
+                                vm.currentWeek()
+                            },
+                            enabled = controlsEnabled,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Jump to today")
+                        }
+                    }
                 }
             }
         }
 
         // ---- Per-day cards ----
         val mealSelected = state.mealId != 0
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val listAlpha by animateFloatAsState(if (dimmed) 0.55f else 1f, tween(200), label = "listDim")
+        Column(modifier = Modifier.alpha(listAlpha), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             state.days.forEachIndexed { index, day ->
                 val entryState = remember(day.index, day.day.date) {
                     MutableTransitionState(false).apply { targetState = true }
@@ -205,5 +247,8 @@ internal fun NewReservationContent(
                 )
             }
         }
+        }
     }
 }
+
+

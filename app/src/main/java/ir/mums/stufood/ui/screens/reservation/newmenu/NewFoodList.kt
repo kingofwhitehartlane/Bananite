@@ -1,11 +1,15 @@
 package ir.mums.stufood.ui.screens.reservation.newmenu
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RemoveCircle
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -14,16 +18,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import ir.mums.stufood.ui.components.MultiScriptText
-import ir.mums.stufood.ui.components.HapticType
-import ir.mums.stufood.data.reservation.NewFood
-import ir.mums.stufood.util.Money
-
 import ir.mums.stufood.data.reservation.NewDay
+import ir.mums.stufood.data.reservation.NewFood
+import ir.mums.stufood.ui.components.HapticType
+import ir.mums.stufood.ui.components.MultiScriptText
+import ir.mums.stufood.util.Money
 
 @Composable
 internal fun NewFoodList(
@@ -39,88 +47,138 @@ internal fun NewFoodList(
     haptic: (HapticType) -> Unit
 ) {
     if (options.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        options.forEachIndexed { index, option ->
+            // Divider only BETWEEN foods (no dangling line under the last one).
+            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            NewFoodRow(
+                day = day,
+                option = option,
+                selectable = selectable,
+                actionsEnabled = actionsEnabled,
+                onSelect = onSelect,
+                onCancel = onCancel,
+                onRequestExchange = onRequestExchange,
+                onCancelExchange = onCancelExchange,
+                haptic = haptic
+            )
+        }
+    }
+}
+
+@Composable
+private fun NewFoodRow(
+    day: NewDay,
+    option: NewFood,
+    selectable: Boolean,
+    actionsEnabled: Boolean,
+    onSelect: (NewFood) -> Unit,
+    onCancel: (NewFood) -> Unit,
+    onRequestExchange: ((NewFood) -> Unit)?,
+    onCancelExchange: ((NewFood) -> Unit)?,
+    haptic: (HapticType) -> Unit
+) {
     // A food can only be picked while the site allows reserving the day, and never once it was received.
-    fun NewFood.isDisabled() = !day.canReserve || received
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        options.forEach { option ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .let {
-                        if (selectable && !option.isDisabled()) {
-                            it.selectable(selected = option.selected, onClick = { onSelect(option) })
-                        } else it
-                    }
-                    .padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                RadioButton(
-                    selected = option.selected,
-                    onClick = if (selectable && !option.isDisabled()) { 
-                        { 
-                            haptic(HapticType.TICK)
-                            onSelect(option) 
-                        } 
-                    } else null,
-                    enabled = selectable && !option.isDisabled()
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    MultiScriptText(option.name, style = MaterialTheme.typography.bodyMedium)
-                    option.priceRial?.let { rial ->
-                        val it = Money.formatRialAsToman(rial)
-                        MultiScriptText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+    val interactive = selectable && day.canReserve && !option.received
+    val scheme = MaterialTheme.colorScheme
 
-                }
+    // The reserved food gets a soft highlight that fades in/out as the selection moves.
+    val highlight by animateColorAsState(
+        targetValue = if (option.selected) scheme.primaryContainer.copy(alpha = 0.45f) else Color.Transparent,
+        animationSpec = tween(220),
+        label = "foodRowHighlight"
+    )
 
-                // ---- Cancel reservation outright (only when the site allows it) ----
-                if (option.selected && day.canCancel && !option.received && option.bsid > 0) {
-                    IconButton(onClick = { 
-                        haptic(HapticType.HEAVY)
-                        onCancel(option) 
-                    }) {
-                        Icon(
-                            Icons.Default.RemoveCircle,
-                            contentDescription = "کنسل رزرو", 
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-
-                // ---- Food exchange: offer it ("درخواست تبادل با دانشجویان"), or
-                // withdraw an already-placed offer ("انصراف از تبادل غذا") ----
-                if (option.selected && option.allowSell && onRequestExchange != null) {
-                    IconButton(
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(highlight)
+            .let {
+                if (interactive) {
+                    // ONE click target for the whole row (the radio itself is display-only), so the
+                    // haptic, the ripple and the accessibility role are the same wherever you tap.
+                    it.selectable(
+                        selected = option.selected,
+                        role = Role.RadioButton,
                         onClick = {
-                            haptic(HapticType.CLICK)
-                            onRequestExchange(option)
-                        },
-                        enabled = actionsEnabled
-                    ) {
-                        Icon(
-                            Icons.Default.SwapHoriz,
-                            contentDescription = "درخواست تبادل با دانشجویان",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-                if (option.selected && option.cancelSell && onCancelExchange != null) {
-                    IconButton(
-                        onClick = {
-                            haptic(HapticType.CLICK)
-                            onCancelExchange(option)
-                        },
-                        enabled = actionsEnabled
-                    ) {
-                        Icon(
-                            Icons.Default.SwapHoriz,
-                            contentDescription = "انصراف از تبادل غذا",
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
+                            // Tapping the already-reserved food is a no-op (no needless postback).
+                            if (!option.selected) {
+                                haptic(HapticType.TICK)
+                                onSelect(option)
+                            }
+                        }
+                    )
+                } else it
             }
-            HorizontalDivider()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(
+            selected = option.selected,
+            onClick = null,
+            enabled = interactive,
+            colors = RadioButtonDefaults.colors(
+                // A locked/past reservation must still read clearly as "this is yours".
+                disabledSelectedColor = scheme.primary.copy(alpha = 0.7f)
+            )
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            MultiScriptText(option.name, style = MaterialTheme.typography.bodyMedium)
+            option.priceRial?.let { rial ->
+                MultiScriptText(
+                    Money.formatRialAsToman(rial),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // ---- Cancel reservation outright (only when the site allows it) ----
+        if (option.selected && day.canCancel && !option.received && option.bsid > 0) {
+            IconButton(onClick = {
+                haptic(HapticType.HEAVY)
+                onCancel(option)
+            }) {
+                Icon(
+                    Icons.Default.RemoveCircle,
+                    contentDescription = "کنسل رزرو",
+                    tint = scheme.error
+                )
+            }
+        }
+
+        // ---- Food exchange: offer it ("درخواست تبادل با دانشجویان"), or
+        // withdraw an already-placed offer ("انصراف از تبادل غذا") ----
+        if (option.selected && option.allowSell && onRequestExchange != null) {
+            IconButton(
+                onClick = {
+                    haptic(HapticType.CLICK)
+                    onRequestExchange(option)
+                },
+                enabled = actionsEnabled
+            ) {
+                Icon(
+                    Icons.Default.SwapHoriz,
+                    contentDescription = "درخواست تبادل با دانشجویان",
+                    tint = scheme.primary
+                )
+            }
+        }
+        if (option.selected && option.cancelSell && onCancelExchange != null) {
+            IconButton(
+                onClick = {
+                    haptic(HapticType.CLICK)
+                    onCancelExchange(option)
+                },
+                enabled = actionsEnabled
+            ) {
+                Icon(
+                    Icons.Default.SwapHoriz,
+                    contentDescription = "انصراف از تبادل غذا",
+                    tint = scheme.error
+                )
+            }
         }
     }
 }
