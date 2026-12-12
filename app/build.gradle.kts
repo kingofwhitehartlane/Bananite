@@ -8,7 +8,7 @@ plugins {
 }
 
 val versionProps = Properties().apply {
-    val f = rootProject.file("version.properties")
+    val f = rootProject.file("gradle/version.properties")
     if (f.exists()) load(FileInputStream(f))
 }
 val majorMinor = versionProps.getProperty("majorMinor", "1.0")
@@ -86,7 +86,7 @@ android {
 
     // Bundle the repo's release-notes/*.md so the app can show patch notes offline.
     sourceSets {
-        getByName("main").assets.srcDir(rootProject.file("release-notes"))
+        getByName("main").assets.srcDir(rootProject.file("docs/release-notes"))
     }
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }

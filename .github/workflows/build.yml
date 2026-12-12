@@ -38,8 +38,8 @@ jobs:
       - name: Read major.minor from version.properties
         id: base
         run: |
-          MM=$(grep -E '^majorMinor=' version.properties | cut -d'=' -f2 | tr -d '[:space:]')
-          if [ -z "$MM" ]; then echo "majorMinor missing from version.properties" >&2; exit 1; fi
+          MM=$(grep -E '^majorMinor=' gradle/version.properties | cut -d'=' -f2 | tr -d '[:space:]')
+          if [ -z "$MM" ]; then echo "majorMinor missing from gradle/version.properties" >&2; exit 1; fi
           echo "major_minor=$MM" >> "$GITHUB_OUTPUT"
           echo "Found major_minor: $MM"
 
@@ -116,7 +116,7 @@ jobs:
       - name: Build release notes
         run: |
           MM="${{ steps.base.outputs.major_minor }}"
-          FILE="release-notes/${MM}.md"
+          FILE="docs/release-notes/${MM}.md"
           if [ -f "$FILE" ]; then cp "$FILE" body.md; else echo "No release notes for ${MM}." > body.md; fi
           {
             echo ""

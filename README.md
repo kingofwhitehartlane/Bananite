@@ -29,7 +29,7 @@ You do **not** need to install Android Studio or build the app from code! Pre-co
 ---
 
 ## 🔄 Auto-Updates with Obtainium (Recommended)
-To get updates without checking GitHub by hand, you can use **[Obtainium](https://github.com/ImranR98/Obtainium)**. Obtainium watches this repository's releases and installs the latest APK for you. (A step-by-step guide is in [Obtainium.md](Obtainium.md).)
+To get updates without checking GitHub by hand, you can use **[Obtainium](https://github.com/ImranR98/Obtainium)**. Obtainium watches this repository's releases and installs the latest APK for you. (A step-by-step guide is in [Obtainium.md](docs/Obtainium.md).)
 
 > [!WARNING]
 > **⚠️ I HIGHLY RECOMMEND ENABLING A 1-DAY MINIMUM AGE FOR UPDATES!**
@@ -62,13 +62,13 @@ To get updates without checking GitHub by hand, you can use **[Obtainium](https:
 Under **Settings → Notifications → Buy food** you can let auto-search keep running with the screen off, get a live status (timer, progress, Stop button) on your lock screen and in the Now Bar, and mute the "food found" sound without opening the app. Everything is off by default, and a normal notification is always sent when a food is found.
 
 - **Live notifications need Android 16+** and a phone maker that allows third-party apps (not Xiaomi/Huawei/Honor/Transsion; the switch is greyed out there).
-- **Samsung users:** you may need to switch on **Live notifications for all apps** in Developer options. Step-by-step guide: [LIVE_NOTIFICATIONS.md](LIVE_NOTIFICATIONS.md).
+- **Samsung users:** you may need to switch on **Live notifications for all apps** in Developer options. Step-by-step guide: [LIVE_NOTIFICATIONS.md](docs/LIVE_NOTIFICATIONS.md).
 
 ---
 
 ## 🏪 Why Isn't Bananite on the Google Play Store?
 
-Short answer: I can't give Google's reviewers and testers a proper way to try the app. Publishing on Google Play expects a developer website/domain and a working way for testers to sign in and navigate the app. I don't own a domain, and Bananite only works with a real MUMS student login on the university's own system, so there is no honest way for a tester to use it. That's why releases are published on GitHub, and why I recommend [Obtainium](Obtainium.md) for automatic updates.
+Short answer: I can't give Google's reviewers and testers a proper way to try the app. Publishing on Google Play expects a developer website/domain and a working way for testers to sign in and navigate the app. I don't own a domain, and Bananite only works with a real MUMS student login on the university's own system, so there is no honest way for a tester to use it. That's why releases are published on GitHub, and why I recommend [Obtainium](docs/Obtainium.md) for automatic updates.
 
 ---
 
@@ -106,7 +106,7 @@ When creating a new issue, please include:
 
 ## 🛠 Building from Source
 
-Want to build or contribute? See the **[Build & Development Guide](BUILD_README.md)**.
+Want to build or contribute? See the **[Build & Development Guide](docs/BUILD_README.md)**.
 
 ---
 
