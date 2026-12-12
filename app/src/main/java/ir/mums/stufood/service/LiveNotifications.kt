@@ -371,16 +371,16 @@ object LiveNotifications {
     }
 
     private fun stopIntent(ctx: Context): PendingIntent =
-        PendingIntent.getService(
+        PendingIntent.getBroadcast(
             ctx, 1,
-            Intent(ctx, AutoSearchService::class.java).setAction(AutoSearchService.ACTION_STOP),
+            Intent(ctx, AutoSearchActionReceiver::class.java).setAction(AutoSearchActionReceiver.ACTION_STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
     private fun soundIntent(ctx: Context): PendingIntent =
-        PendingIntent.getService(
+        PendingIntent.getBroadcast(
             ctx, 2,
-            Intent(ctx, AutoSearchService::class.java).setAction(AutoSearchService.ACTION_TOGGLE_SOUND),
+            Intent(ctx, AutoSearchActionReceiver::class.java).setAction(AutoSearchActionReceiver.ACTION_TOGGLE_SOUND),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 }

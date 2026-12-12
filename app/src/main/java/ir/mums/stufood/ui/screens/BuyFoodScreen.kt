@@ -691,6 +691,7 @@ private fun AutoBuyFoodsDialog(
     }
 
     var flashKey by remember { mutableStateOf<String?>(null) }
+    var flashTick by remember { mutableIntStateOf(0) }
     LaunchedEffect(flashKey, flashTick) {
         if (flashKey != null) { delay(700); flashKey = null }
     }
@@ -785,11 +786,11 @@ private fun AutoBuyFoodsDialog(
                                             }
                                         }
                                         IconButton(
-                                            onClick = { flashKey = keys[i]; onMove(i, -1) },
+                                            onClick = { flashKey = keys[i]; flashTick++; onMove(i, -1) },
                                             enabled = i > 0
                                         ) { Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move up") }
                                         IconButton(
-                                            onClick = { flashKey = keys[i]; onMove(i, 1) },
+                                            onClick = { flashKey = keys[i]; flashTick++; onMove(i, 1) },
                                             enabled = i < picker.foods.lastIndex
                                         ) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move down") }
                                     }

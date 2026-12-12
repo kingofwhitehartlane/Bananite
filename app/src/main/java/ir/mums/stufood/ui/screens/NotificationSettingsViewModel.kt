@@ -9,6 +9,7 @@ import ir.mums.stufood.service.WeeklyReminder
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** State + actions for Settings > Notifications. New notification sections go here. */

@@ -59,6 +59,10 @@
                 android:value="Repeatedly checks the university food-exchange page for newly listed meals while the user has auto-search turned on." />
         </service>
 
+        <receiver
+            android:name=".service.AutoSearchActionReceiver"
+            android:exported="false" />
+
         <!-- Weekly reservation reminder: alarm, "Skip next week" button, re-arm after reboot/update. -->
         <receiver
             android:name=".service.WeeklyReminderReceiver"
