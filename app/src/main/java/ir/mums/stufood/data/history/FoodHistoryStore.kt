@@ -34,9 +34,9 @@ private const val TAG = "FoodHistory"
  * The local food history: what the reservation menu showed, kept on the device.
  *
  * ── Whose history is saved ─────────────────────────────────────────────────────────
- * Only one student is tracked: the custom history id if one is set (Settings → hold the
- * reset button), otherwise the student whose login is remembered on this device. Data of
- * anybody else who happens to be logged in is ignored.
+ * Only one student is tracked: the custom history id if one is set (Food History → the
+ * "Food history ID" card at the bottom), otherwise the student whose login is remembered
+ * on this device. Data of anybody else who happens to be logged in is ignored.
  *
  * ── Never slows the app down ───────────────────────────────────────────────────────
  * Every write is queued on ONE dedicated thread at background priority, so the screens
@@ -66,7 +66,6 @@ class FoodHistoryStore(
     private val scope = CoroutineScope(SupervisorJob() + executor.asCoroutineDispatcher())
 
     private val _revision = MutableStateFlow(0)
-
     /** Goes up after every change to the stored data; screens reload when it moves. */
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
@@ -196,7 +195,6 @@ class FoodHistoryStore(
         val saved = normalizeId(prefs.username.first())
         val tracked = custom.ifEmpty { saved }
         if (tracked.isEmpty()) return null
-
         val evidence = listOfNotNull(pageStudentId?.let { normalizeId(it) }, sessionUserNow()).filter { it.isNotEmpty() }
         return when {
             evidence.isEmpty() -> tracked.takeIf { custom.isEmpty() }
@@ -211,13 +209,16 @@ class FoodHistoryStore(
         db.beginTransaction()
         try {
             upsertUser(db, userId, studentName, s.credit?.trim()?.ifEmpty { null }, now)
-
             val mealName = s.mealName.trim()
             if (mealName.isNotEmpty()) {
                 val mealKey = mealKeyOf(mealName)
                 for (day in s.days) {
                     val date = canonicalDate(day.date) ?: continue
+                    // The summary's "رزرو نشده" placeholder is NOT a food: treat it exactly
+                    // like a day with nothing reserved (last line of defence — the snapshot
+                    // builder already filters it, and the v2 migration purged old rows).
                     val name = day.foodName?.trim()?.ifEmpty { null }
+                        ?.takeIf { !isNotReservedLabel(it) }
                     if (name != null) {
                         val existing = readExisting(db, userId, mealKey, date)
                         putFood(
@@ -347,7 +348,6 @@ class FoodHistoryStore(
         val user = if (trackedUserId.isNotEmpty()) queryUser(db, "user_id = ?", arrayOf(trackedUserId))
         else queryUser(db, null, null)
         if (user == null) return@withContext FoodHistoryData(null, emptyList())
-
         val entries = ArrayList<FoodHistoryEntry>()
         db.query(
             HistoryTables.FOODS, null, "user_id = ?", arrayOf(user.id),

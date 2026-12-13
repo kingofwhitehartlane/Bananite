@@ -1,5 +1,6 @@
 package ir.mums.stufood.data.reservation
 
+import ir.mums.stufood.data.history.isNotReservedLabel
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -119,7 +120,13 @@ internal object NewReservationJson {
             NewWeekSummaryItem(
                 date = it.textOrEmpty("FaDate"),
                 dayName = it.textOrEmpty("DayName"),
-                dietName = it.text("DietName").orEmpty(),
+                // The site sends the literal "رزرو نشده" placeholder as the DietName of a
+                // day with nothing reserved. Normalise it to "" here, at the source, so the
+                // summary card shows it as unreserved AND the food history never saves it
+                // as a reserved meal.
+                dietName = it.textOrEmpty("DietName").trim()
+                    .takeIf { name -> !isNotReservedLabel(name) }
+                    .orEmpty(),
                 selfName = it.text("SelfName")?.takeIf { s -> s.isNotBlank() }
             )
         }

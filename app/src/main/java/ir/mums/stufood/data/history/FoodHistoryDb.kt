@@ -70,11 +70,18 @@ internal class FoodHistoryDb(context: Context) : SQLiteOpenHelper(context, NAME,
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Version 1 is the first one. Future migrations go here (ALTER TABLE ... ADD COLUMN).
+        if (oldVersion < 2) {
+            // v1 could save the week summary's "رزرو نشده" placeholder as the food of a
+            // day that had NOTHING reserved (state RESERVED, inflating the meal count).
+            // Purge those rows. The LIKE pattern covers the space / ZWNJ spelling variants
+            // and prefixes like "غذایی رزرو نشده است"; no real food name matches it.
+            db.delete(HistoryTables.FOODS, "food_name LIKE ?", arrayOf("%رزرو%نشده%"))
+        }
+        // Future migrations go here (ALTER TABLE ... ADD COLUMN). Never drop history_foods.
     }
 
     private companion object {
         const val NAME = "food_history.db"
-        const val VERSION = 1
+        const val VERSION = 2
     }
 }

@@ -25,20 +25,18 @@ class SettingsViewModel(
     val welcomeNameEnabled = prefs.welcomeNameEnabled
     val disableAllAnimations = prefs.disableAllAnimations
     val hapticFeedbackEnabled = prefs.hapticFeedbackEnabled
+    val wheel3dEnabled = prefs.wheel3dEnabled
 
-    val wheel3dEnabled = prefs.wheel3dEnabled                        // <-- add
-    fun setWheel3dEnabled(enabled: Boolean) {                        // <-- add
+    fun setWheel3dEnabled(enabled: Boolean) {
         viewModelScope.launch { prefs.saveWheel3dEnabled(enabled) }
     }
 
     val persianFont = prefs.persianFont
     fun setPersianFont(id: String) { viewModelScope.launch { prefs.savePersianFont(id) } }
-
     fun setAnimationType(type: String) { viewModelScope.launch { prefs.saveAnimationType(type) } }
     fun setBounciness(level: String) { viewModelScope.launch { prefs.saveBounciness(level) } }
     fun setCreditTransitionType(type: String) { viewModelScope.launch { prefs.saveCreditTransitionType(type) } }
 
-    // NEW SETTERS
     fun setThemeMode(mode: String) { viewModelScope.launch { prefs.saveThemeMode(mode) } }
     fun setPureBlack(enabled: Boolean) { viewModelScope.launch { prefs.savePureBlack(enabled) } }
     fun setColorScheme(scheme: String) { viewModelScope.launch { prefs.saveColorScheme(scheme) } }
@@ -61,7 +59,6 @@ class SettingsViewModel(
     val logs: StateFlow<String> = _logs
     private val _logLevel = MutableStateFlow(AppLogs.Level.DEBUG)
     val logLevel: StateFlow<AppLogs.Level> = _logLevel
-
     fun refreshLogs() { viewModelScope.launch { _logs.value = AppLogs.read(_logLevel.value) } }
     fun setLogLevel(level: AppLogs.Level) { _logLevel.value = level; refreshLogs() }
 
@@ -90,19 +87,16 @@ class SettingsViewModel(
 
     // -----------------------------------------------------------------------
     // FOOD HISTORY (long-press reset options)
+    //
+    // The custom history ID setting moved to the Food History screen itself
+    // (FoodHistoryViewModel); only clearing the stored data stays here.
     // -----------------------------------------------------------------------
-
     private val history get() = BananiteApp.instance.foodHistory
-
-    /** The custom student id the history is saved for. Empty = follow the saved login. */
-    val historyCustomUserId: StateFlow<String> =
-        prefs.historyCustomUserId.stateIn(viewModelScope, SharingStarted.Lazily, "")
 
     /** How many meals are stored right now (drives the "clear" row's subtitle). */
     val historyEntryCount: StateFlow<Int> =
         history.entryCount.stateIn(viewModelScope, SharingStarted.Lazily, 0)
 
-    fun setHistoryCustomUserId(id: String) { viewModelScope.launch { prefs.saveHistoryCustomUserId(id) } }
     fun clearFoodHistory() = history.clearAll()
 
     fun resetThemeSettings() { viewModelScope.launch { prefs.resetThemeSettings() } }
@@ -110,5 +104,3 @@ class SettingsViewModel(
     fun resetAnimationSettings() { viewModelScope.launch { prefs.resetAnimationSettings() } }
     fun resetUpdateSettings() { viewModelScope.launch { prefs.resetUpdateSettings() } }
 }
-
-

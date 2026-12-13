@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,7 +25,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -37,7 +35,6 @@ import ir.mums.stufood.ui.navigation.Screen
 import ir.mums.stufood.ui.components.HapticType
 import ir.mums.stufood.ui.components.hapticClickable
 import ir.mums.stufood.ui.components.rememberHapticFeedback
-import ir.mums.stufood.util.normalizePersianDigits
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -62,10 +59,8 @@ fun SettingsScreen(
     var showResetOptions by remember { mutableStateOf(false) }
     // Second-step confirmation for the destructive "forget saved login" option.
     var showForgetConfirm by remember { mutableStateOf(false) }
-    // Food history options (also in the long-press dialog, right below "Forget saved login").
-    val historyCustomId by vm.historyCustomUserId.collectAsState()
+    // Clearing the stored food history (the history ID itself now lives on the Food History screen).
     val historyCount by vm.historyEntryCount.collectAsState()
-    var showHistoryIdDialog by remember { mutableStateOf(false) }
     var showClearHistoryConfirm by remember { mutableStateOf(false) }
 
     if (showResetConfirm) {
@@ -94,16 +89,11 @@ fun SettingsScreen(
     if (showResetOptions) {
         ResetOptionsDialog(
             hasSavedLogin = hasSavedLogin,
-            historyCustomId = historyCustomId,
             historyCount = historyCount,
             haptic = haptic,
             onForgetLogin = {
                 showResetOptions = false
                 showForgetConfirm = true
-            },
-            onHistoryCustomId = {
-                showResetOptions = false
-                showHistoryIdDialog = true
             },
             onClearHistory = {
                 showResetOptions = false
@@ -118,25 +108,6 @@ fun SettingsScreen(
                 }
             },
             onDismiss = { showResetOptions = false }
-        )
-    }
-
-    // ---- Custom food-history student id ----
-    if (showHistoryIdDialog) {
-        HistoryIdDialog(
-            current = historyCustomId,
-            haptic = haptic,
-            onSave = { id ->
-                vm.setHistoryCustomUserId(id)
-                showHistoryIdDialog = false
-                scope.launch { snackbarHost.showSnackbar("Food history will be saved for ID $id") }
-            },
-            onUseSavedLogin = {
-                vm.setHistoryCustomUserId("")
-                showHistoryIdDialog = false
-                scope.launch { snackbarHost.showSnackbar("Food history follows the saved login again") }
-            },
-            onDismiss = { showHistoryIdDialog = false }
         )
     }
 
@@ -156,7 +127,7 @@ fun SettingsScreen(
                 Text(
                     "Every meal saved on this device ($historyCount) will be deleted. " +
                         "Your reservations on the site are not touched, and the history " +
-                        "starts filling up again the next time you open Reserve Food.\n\n" +
+                        "starts filling up again the next time you open Reserve Food. " +
                         "This can't be undone."
                 )
             },
@@ -195,7 +166,7 @@ fun SettingsScreen(
             text = {
                 Text(
                     "The student ID and password remembered on this device will be deleted, " +
-                        "so the login screen starts empty next time.\n\n" +
+                        "so the login screen starts empty next time.\n" +
                         "Your current session stays signed in — use Logout on the home screen to end it."
                 )
             },
@@ -419,21 +390,21 @@ private enum class ResetSection(
  * option sits on top in bold error colours; below it, each settings sub-menu can
  * be reset on its own. Section resets apply immediately and show a check so the
  * user can reset several in one go; the dialog stays open until "Done".
+ *
+ * The "Food history ID" option used to live here; it now sits at the bottom of the
+ * Food History screen itself. Clearing the stored history stays here.
  */
 @Composable
 private fun ResetOptionsDialog(
     hasSavedLogin: Boolean,
-    historyCustomId: String,
     historyCount: Int,
     haptic: (HapticType) -> Unit,
     onForgetLogin: () -> Unit,
-    onHistoryCustomId: () -> Unit,
     onClearHistory: () -> Unit,
     onResetSection: (ResetSection) -> Unit,
     onDismiss: () -> Unit
 ) {
     val resetDone = remember { mutableStateMapOf<ResetSection, Boolean>() }
-
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.RestartAlt, contentDescription = null) },
@@ -494,17 +465,7 @@ private fun ResetOptionsDialog(
                     }
                 }
 
-                // ---- Food history: custom student id, and clearing what is stored ----
-                HistoryOptionRow(
-                    icon = Icons.Default.Badge,
-                    title = "Food history ID",
-                    subtitle = if (historyCustomId.isNotEmpty()) "Saving history for ID $historyCustomId"
-                    else "Following the saved login",
-                    danger = false,
-                    enabled = true,
-                    haptic = haptic,
-                    onClick = onHistoryCustomId
-                )
+                // ---- Clearing what is stored (the history ID itself is on the Food History screen) ----
                 HistoryOptionRow(
                     icon = Icons.Default.DeleteSweep,
                     title = "Clear food history",
@@ -624,72 +585,6 @@ private fun HistoryOptionRow(
             )
         }
     }
-}
-
-/**
- * Asks which student id the food history is saved for. Only that student's reservations are
- * stored, so this decides whose menu is kept (empty = the account whose login is remembered).
- */
-@Composable
-private fun HistoryIdDialog(
-    current: String,
-    haptic: (HapticType) -> Unit,
-    onSave: (String) -> Unit,
-    onUseSavedLogin: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    var text by remember { mutableStateOf(current) }
-    val cleaned = normalizePersianDigits(text).trim()
-    val valid = cleaned.isNotEmpty() && cleaned.all { it in '0'..'9' }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Badge, contentDescription = null) },
-        title = { Text("Food history ID") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "The food history is only saved for this student ID, and only while that " +
-                        "student is the one logged in. Leave it unset to follow the account " +
-                        "whose login is remembered on this device.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { new -> text = new.filter { it.isDigit() }.take(20) },
-                    label = { Text("Student ID") },
-                    singleLine = true,
-                    isError = text.isNotEmpty() && !valid,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = valid,
-                onClick = {
-                    haptic(HapticType.SUCCESS)
-                    onSave(cleaned)
-                }
-            ) { Text("Save") }
-        },
-        dismissButton = {
-            Row {
-                if (current.isNotEmpty()) {
-                    TextButton(onClick = {
-                        haptic(HapticType.CLICK)
-                        onUseSavedLogin()
-                    }) { Text("Use saved login") }
-                }
-                TextButton(onClick = {
-                    haptic(HapticType.CLICK)
-                    onDismiss()
-                }) { Text("Cancel") }
-            }
-        }
-    )
 }
 
 @Composable

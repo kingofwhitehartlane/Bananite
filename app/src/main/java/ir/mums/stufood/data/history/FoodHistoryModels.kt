@@ -1,5 +1,7 @@
 package ir.mums.stufood.data.history
 
+import ir.mums.stufood.util.FoodMatcher
+
 /*
  * Plain data classes for the local food history. No Android types in here.
  *
@@ -13,19 +15,27 @@ package ir.mums.stufood.data.history
 enum class FoodState(val label: String) {
     /** The food was picked up ("دریافت کرده"). */
     RECEIVED("دریافت کرده"),
-
     /** The day is over and the food was not picked up ("دریافت نکرده"). */
     NOT_RECEIVED("دریافت نکرده"),
-
     /** Reserved, and nothing has been decided about it yet. */
     RESERVED("رزرو شده"),
-
     /** Offered for exchange, waiting for someone to take it ("در انتظار تبادل"). */
     ON_SALE("در انتظار تبادل");
 
     companion object {
         fun fromStored(value: String?): FoodState = entries.firstOrNull { it.name == value } ?: RESERVED
     }
+}
+
+/**
+ * True for the week summary's "nothing reserved" placeholder ("رزرو نشده", "غذایی رزرو
+ * نشده است", with or without ZWNJ / extra spaces / Arabic yeh). The site sends this text
+ * as the DietName of a day with NO reservation — it is not a food, and must never be
+ * stored or counted as a reserved meal.
+ */
+fun isNotReservedLabel(raw: String): Boolean {
+    val compact = FoodMatcher.normalize(raw).replace(" ", "")
+    return compact.contains("رزرونشده")
 }
 
 /** A student the history is kept for. */

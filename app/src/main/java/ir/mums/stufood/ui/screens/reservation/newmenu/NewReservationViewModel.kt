@@ -6,6 +6,7 @@ import ir.mums.stufood.BananiteApp
 import ir.mums.stufood.data.StufoodRepository
 import ir.mums.stufood.data.history.HistoryDaySnapshot
 import ir.mums.stufood.data.history.HistorySnapshot
+import ir.mums.stufood.data.history.isNotReservedLabel
 import ir.mums.stufood.data.reservation.NewActionResult
 import ir.mums.stufood.data.reservation.NewDay
 import ir.mums.stufood.data.reservation.NewFood
@@ -137,7 +138,6 @@ class NewReservationViewModel(
         val hadData = _state.value.phase == PagePhase.READY
         if (hadData) _refreshing.value = true else _state.update { it.copy(phase = PagePhase.LOADING) }
         _statusText.value = "در حال بارگذاری صفحه…"
-
         loadJob = viewModelScope.launch {
             try {
                 val shell = api.fetchShell()
@@ -211,7 +211,6 @@ class NewReservationViewModel(
         weekJob?.cancel()
         summaryJob?.cancel()
         cancelDayJobs()
-
         val s = _state.value
         if (s.mealId == 0) {
             _refreshing.value = false
@@ -229,7 +228,6 @@ class NewReservationViewModel(
                 summary = SummaryState.Loading
             )
         }
-
         weekJob = viewModelScope.launch {
             try {
                 val fetched = api.loadWeek(mealId, weekStart)
@@ -238,7 +236,6 @@ class NewReservationViewModel(
                 _state.update { it.copy(weekPhase = WeekPhase.LOADED, days = days) }
                 _refreshing.value = false
                 _statusText.value = null
-
                 loadSummary()
                 days.filter { it.foodsPhase == FoodsPhase.LOADING }.forEach { startDayLoad(it.index, fetchSubSelfs = true) }
             } catch (e: CancellationException) {
@@ -255,7 +252,6 @@ class NewReservationViewModel(
     private fun buildDayUi(day: NewDay, weekStart: LocalDate, previous: NewDayUi?, force: Set<Int>?): NewDayUi {
         val isToday = WeekMath.dateOf(weekStart, day.dayIndex) == WeekMath.today()
         val forced = force == null || day.dayIndex in force
-
         // Unchanged day we already loaded: keep its foods (and their tokens) as they are.
         if (!forced && previous != null && previous.foodsPhase == FoodsPhase.LOADED &&
             previous.selfId == day.selfId &&
@@ -265,7 +261,6 @@ class NewReservationViewModel(
         ) {
             return previous.copy(day = day, isToday = isToday)
         }
-
         val base = NewDayUi(
             day = day,
             selfId = day.selfId,
@@ -349,19 +344,19 @@ class NewReservationViewModel(
     /** Null = leave this day out (it is reserved but its food could not be named). */
     private fun historyDay(ui: NewDayUi, summary: NewWeekSummaryItem?): HistoryDaySnapshot? {
         val day = ui.day
-        val summaryName = summary?.dietName?.trim()?.takeIf { it.isNotEmpty() }
+        // The site's "رزرو نشده" placeholder is not a food and not evidence of a reservation
+        // (parseSummary already blanks it; this is the belt-and-suspenders filter).
+        val summaryName = summary?.dietName?.trim()
+            ?.takeIf { it.isNotEmpty() && !isNotReservedLabel(it) }
         val reserved = day.hasReservation || summaryName != null
-
         val food: NewFood? = if (!reserved) null else
             ui.foods.firstOrNull { it.selected }
                 ?: day.foods.firstOrNull { it.id == day.reservedFoodId && it.selected }
                 ?: day.foods.firstOrNull { it.isReservation }
                 ?: day.foods.firstOrNull { day.reservedFoodId > 0 && it.id == day.reservedFoodId }
-
         // The food's own name has no calories / markup; the summary's text is the fallback.
         val name = if (!reserved) null
         else food?.name?.trim()?.takeIf { it.isNotEmpty() } ?: summaryName ?: return null
-
         return HistoryDaySnapshot(
             date = day.date,
             dayName = day.dayName.ifBlank { summary?.dayName.orEmpty() },
@@ -394,7 +389,6 @@ class NewReservationViewModel(
         val selfId = ui.selfId
         if (selfId <= 0) return
         val mealId = s.mealId
-
         dayJobs[index] = viewModelScope.launch {
             try {
                 dayLoadGate.withPermit {
@@ -511,7 +505,6 @@ class NewReservationViewModel(
                     okText = "رزرو غذا لغو شد.", failText = "لغو رزرو ناموفق بود."
                 ) { api.cancelReservation(freshFood(pending.dayIndex, pending.food)) }
             }
-
             is PendingConfirmation.CancelExchange -> {
                 if (!dayReadyOrWarn(pending.dayIndex)) return
                 runDayAction(
@@ -519,12 +512,10 @@ class NewReservationViewModel(
                     okText = "درخواست فروش غذا لغو شد.", failText = "لغو درخواست فروش ناموفق بود."
                 ) { api.cancelSellFood(freshFood(pending.dayIndex, pending.food), ui.day.date) }
             }
-
             is PendingConfirmation.Deliver -> runDayAction(
                 pending.dayIndex, reloadOnFailure = false,
                 okText = "تحویل غذا ثبت شد.", failText = "ثبت تحویل غذا ناموفق بود."
             ) { api.deliver(pending.bsid, ui.day.date, mealId) }
-
             is PendingConfirmation.RejectDelivery -> runDayAction(
                 pending.dayIndex, reloadOnFailure = false,
                 okText = "عدم تحویل غذا ثبت شد.", failText = "ثبت عدم تحویل غذا ناموفق بود."
@@ -711,6 +702,3 @@ class NewReservationViewModel(
         _statusText.value = null
     }
 }
-
-
-

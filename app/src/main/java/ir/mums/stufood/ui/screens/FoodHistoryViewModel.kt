@@ -44,10 +44,14 @@ sealed interface HistoryUi {
  * Loads the stored history and shapes it for the screen: which meals exist, the selected
  * meal's rows grouped by month, and a few totals. The database read and the grouping both
  * happen off the main thread, and the screen reloads on its own whenever the store changes.
+ *
+ * Also owns the "Food history ID" setting (the card at the bottom of the screen) and the
+ * animation preferences the collapsing profile header follows — the same ones the
+ * reservation menus use.
  */
 class FoodHistoryViewModel(
     private val store: FoodHistoryStore = BananiteApp.instance.foodHistory,
-    prefs: UserPrefs = BananiteApp.instance.userPrefs
+    private val prefs: UserPrefs = BananiteApp.instance.userPrefs
 ) : ViewModel() {
 
     private val data = MutableStateFlow<FoodHistoryData?>(null)
@@ -56,8 +60,38 @@ class FoodHistoryViewModel(
     val hapticFeedbackEnabled: StateFlow<Boolean> =
         prefs.hapticFeedbackEnabled.stateIn(viewModelScope, SharingStarted.Lazily, true)
 
+    private val disableAllAnimations: StateFlow<Boolean> =
+        prefs.disableAllAnimations.stateIn(viewModelScope, SharingStarted.Lazily, false)
+
     val animationsEnabled: StateFlow<Boolean> =
-        prefs.disableAllAnimations.map { !it }.stateIn(viewModelScope, SharingStarted.Lazily, true)
+        disableAllAnimations.map { !it }.stateIn(viewModelScope, SharingStarted.Lazily, true)
+
+    /** Same bounciness the reservation screens use (drives the header's settle spring). */
+    val bounciness: StateFlow<String> =
+        prefs.bounciness.stateIn(viewModelScope, SharingStarted.Lazily, "medium")
+
+    private val creditTransitionType: StateFlow<String> =
+        prefs.creditTransitionType.stateIn(viewModelScope, SharingStarted.Lazily, "fade")
+
+    /** "fade" or "morph" for the profile card -> name pill, with the global disable override. */
+    val effectiveCreditTransitionType: StateFlow<String> =
+        combine(creditTransitionType, disableAllAnimations) { c, d -> if (d) "fade" else c }
+            .stateIn(viewModelScope, SharingStarted.Lazily, "fade")
+
+    // ---- Food history ID (bottom card) ----
+
+    /** The custom student id the history is saved for. Empty = follow the saved login. */
+    val historyCustomUserId: StateFlow<String> =
+        prefs.historyCustomUserId.stateIn(viewModelScope, SharingStarted.Lazily, "")
+
+    /** The remembered login's student id, for the card's "Following the saved login" line. */
+    val savedLoginId: StateFlow<String> =
+        prefs.username.map { FoodHistoryStore.normalizeId(it) }
+            .stateIn(viewModelScope, SharingStarted.Lazily, "")
+
+    fun setHistoryCustomUserId(id: String) {
+        viewModelScope.launch { prefs.saveHistoryCustomUserId(id) }
+    }
 
     init {
         viewModelScope.launch {
