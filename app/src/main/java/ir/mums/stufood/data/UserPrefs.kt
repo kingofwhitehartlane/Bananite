@@ -91,6 +91,10 @@ class UserPrefs(private val context: Context) {
         private val AUTO_UPDATE = booleanPreferencesKey("auto_update_enabled")
         private val PERSIAN_FONT = stringPreferencesKey("persian_font")
 
+        // Food history: the student id to save history for instead of the saved login's id.
+        // Deliberately NOT removed by any reset: it is data about the history, not a UI setting.
+        private val HISTORY_CUSTOM_USER_ID = stringPreferencesKey("history_custom_user_id")
+
         // Notifications -> Buy food. All default to OFF so updating never changes behaviour.
         private val RUN_IN_BACKGROUND = booleanPreferencesKey("run_in_background")
         private val LIVE_NOTIFICATIONS = booleanPreferencesKey("live_notifications")
@@ -125,6 +129,10 @@ class UserPrefs(private val context: Context) {
     val rememberMe: Flow<Boolean> = _rememberMe.asStateFlow()
 
     val persianFont: Flow<String> = context.uiDataStore.data.map { it[PERSIAN_FONT] ?: "ganjnameh" }
+
+    /** Student id the food history is saved for. Empty = follow the saved login. */
+    val historyCustomUserId: Flow<String> =
+        context.uiDataStore.data.map { it[HISTORY_CUSTOM_USER_ID] ?: "" }
 
     // -----------------------------------------------------------------------
     // NON-SENSITIVE UI SETTINGS (Standard DataStore)
@@ -200,6 +208,13 @@ class UserPrefs(private val context: Context) {
         _username.value = ""
         _password.value = ""
         _rememberMe.value = true
+    }
+
+    suspend fun saveHistoryCustomUserId(id: String) {
+        context.uiDataStore.edit {
+            val clean = id.trim()
+            if (clean.isEmpty()) it.remove(HISTORY_CUSTOM_USER_ID) else it[HISTORY_CUSTOM_USER_ID] = clean
+        }
     }
 
     suspend fun saveAnimationType(type: String) { context.uiDataStore.edit { it[ANIMATION_TYPE] = type } }
@@ -334,3 +349,5 @@ class UserPrefs(private val context: Context) {
         }
     }
 }
+
+

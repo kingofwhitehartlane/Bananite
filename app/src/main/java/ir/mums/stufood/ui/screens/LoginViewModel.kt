@@ -143,6 +143,8 @@ class LoginViewModel(
                 when (val result = repo.login(user, pass, cap)) {
                     is LoginResult.Success -> {
                         prefs.saveCredentials(user, pass, _rememberMe.value)
+                        // Tells the food history who is logged in (it only saves the tracked student's data).
+                        BananiteApp.instance.foodHistory.setSessionUser(user)
                         _errorMessage.value = null
                         _captcha.value = ""
                         // The name is only shown by the Home welcome banner. With that toggle off,
@@ -180,5 +182,8 @@ sealed class LoginUiState {
     /** Login succeeded — UI should navigate away. */
     object Success : LoginUiState()
 }
+
+
+
 
 

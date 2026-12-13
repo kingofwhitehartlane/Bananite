@@ -4,12 +4,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.mums.stufood.BananiteApp
 import ir.mums.stufood.data.StufoodRepository
+import ir.mums.stufood.data.history.HistoryDaySnapshot
+import ir.mums.stufood.data.history.HistorySnapshot
 import ir.mums.stufood.data.reservation.NewActionResult
 import ir.mums.stufood.data.reservation.NewDay
 import ir.mums.stufood.data.reservation.NewFood
 import ir.mums.stufood.data.reservation.NewMeal
+import ir.mums.stufood.data.reservation.NewWeekSummaryItem
 import ir.mums.stufood.data.reservation.WeekMath
+import ir.mums.stufood.util.JalaliCalendar
+import ir.mums.stufood.util.normalizePersianDigits
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +52,7 @@ class NewReservationViewModel(
 ) : ViewModel() {
 
     private val api = repo.reservation
+    private val history = BananiteApp.instance.foodHistory
 
     // ------------------------------------------------------------------ exposed state
 
@@ -285,13 +292,93 @@ class NewReservationViewModel(
             try {
                 val items = api.loadSummary()
                 _state.update { it.copy(summary = SummaryState.Loaded(items)) }
+                saveToHistory(items)
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
                 t.toUserMessage(TAG)   // logged; the summary card shows its own failure text
                 _state.update { it.copy(summary = SummaryState.Failed) }
+                saveToHistory(null)    // the week data alone is still worth keeping
             }
         }
+    }
+
+    // ------------------------------------------------------------------ food history
+
+    /**
+     * Hands the week the screen is showing to the local food history: the summary table
+     * (what is reserved on each day) plus the week data behind it (received state, cafeteria,
+     * price). Building the snapshot is a few list operations; the database write itself is
+     * queued on the store's own low-priority thread, so this never slows the menu down.
+     * Whether anything is saved at all (only the tracked student's data) is the store's call.
+     */
+    private fun saveToHistory(summary: List<NewWeekSummaryItem>?) {
+        val s = _state.value
+        if (s.phase != PagePhase.READY || s.days.isEmpty()) return
+        val mealName = s.meals.firstOrNull { it.id == s.mealId }?.name ?: return
+        viewModelScope.launch(Dispatchers.Default) {
+            try {
+                val summaryByDate = summary.orEmpty().associateBy { historyDateKey(it.date) }
+                val days = s.days.mapNotNull { ui -> historyDay(ui, summaryByDate[historyDateKey(ui.day.date)]) }
+                history.recordWeek(
+                    HistorySnapshot(
+                        studentLabel = s.student, credit = s.credit,
+                        mealId = s.mealId, mealName = mealName, days = days
+                    )
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                logHistoryFailure(t)
+            }
+        }
+    }
+
+    /** Just the student's name and credit (e.g. after a purchase changed the credit). */
+    private fun saveProfileToHistory() {
+        val s = _state.value
+        if (s.student == null && s.credit == null) return
+        history.recordWeek(
+            HistorySnapshot(studentLabel = s.student, credit = s.credit, mealId = 0, mealName = "", days = emptyList())
+        )
+    }
+
+    private fun historyDateKey(date: String): String =
+        JalaliCalendar.parse(date)?.format() ?: normalizePersianDigits(date).trim()
+
+    /** Null = leave this day out (it is reserved but its food could not be named). */
+    private fun historyDay(ui: NewDayUi, summary: NewWeekSummaryItem?): HistoryDaySnapshot? {
+        val day = ui.day
+        val summaryName = summary?.dietName?.trim()?.takeIf { it.isNotEmpty() }
+        val reserved = day.hasReservation || summaryName != null
+
+        val food: NewFood? = if (!reserved) null else
+            ui.foods.firstOrNull { it.selected }
+                ?: day.foods.firstOrNull { it.id == day.reservedFoodId && it.selected }
+                ?: day.foods.firstOrNull { it.isReservation }
+                ?: day.foods.firstOrNull { day.reservedFoodId > 0 && it.id == day.reservedFoodId }
+
+        // The food's own name has no calories / markup; the summary's text is the fallback.
+        val name = if (!reserved) null
+        else food?.name?.trim()?.takeIf { it.isNotEmpty() } ?: summaryName ?: return null
+
+        return HistoryDaySnapshot(
+            date = day.date,
+            dayName = day.dayName.ifBlank { summary?.dayName.orEmpty() },
+            isPast = day.isPast,
+            foodName = name,
+            foodId = food?.id ?: day.reservedFoodId,
+            selfName = summary?.selfName
+                ?: day.selfOptions.firstOrNull { it.id > 0 && it.id == day.selfId }?.name,
+            priceRial = food?.priceRial,
+            headerClass = day.header?.cssClass,
+            received = food?.received == true,
+            onSale = food?.cancelSell == true
+        )
+    }
+
+    private fun logHistoryFailure(t: Throwable) {
+        android.util.Log.w(TAG, "Couldn't build the food history snapshot", t)
     }
 
     // ------------------------------------------------------------------ per-day loading
@@ -484,6 +571,7 @@ class NewReservationViewModel(
             try {
                 val shell = api.fetchShell()
                 _state.update { it.copy(credit = shell.creditToman ?: it.credit) }
+                saveProfileToHistory()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
@@ -623,3 +711,6 @@ class NewReservationViewModel(
         _statusText.value = null
     }
 }
+
+
+

@@ -71,6 +71,17 @@ private fun extractPriceToman(msg: String): String? {
     return String.format(java.util.Locale.US, "%,d", toman) + "T"
 }
 
+/** Same as [extractPriceToman], but as Rial (the unit the food history stores). */
+private fun extractPriceRial(msg: String): Long? {
+    val m = Regex("([0-9\u06F0-\u06F9,\u066C]+)\\s*(ریال|تومان)").find(msg) ?: return null
+    val digits = m.groupValues[1]
+        .map { if (it in '\u06F0'..'\u06F9') '0' + (it - '\u06F0') else it }
+        .filter { it.isDigit() }
+        .joinToString("")
+    val amount = digits.toLongOrNull() ?: return null
+    return if (m.groupValues[2] == "ریال") amount else amount * 10
+}
+
 class BuyFoodViewModel(
     private val repo: StufoodRepository = BananiteApp.instance.repository,
     private val prefs: UserPrefs = BananiteApp.instance.userPrefs
@@ -650,6 +661,19 @@ class BuyFoodViewModel(
                 Log.d(TAG, "buy -> site alert: $msg")
                 val ok = msg != null && isSuccessMessage(msg)
                 val price = if (ok) msg?.let(::extractPriceToman) else null
+                if (ok) {
+                    // Keep the bought food in the local food history until the reservation menu shows it.
+                    val mealLabel = page.mealOptions.firstOrNull { it.second == s.meal }?.first
+                        ?.takeIf { it.isNotBlank() } ?: fresh.meal
+                    BananiteApp.instance.foodHistory.recordPurchase(
+                        date = normalizeDate(s.date),
+                        mealName = mealLabel,
+                        foodName = fresh.food,
+                        selfName = fresh.self,
+                        priceRial = msg?.let(::extractPriceRial),
+                        studentName = repo.studentName.value
+                    )
+                }
                 _purchaseResult.value = PurchaseResult(
                     success = ok,
                     message = msg,
@@ -670,6 +694,9 @@ class BuyFoodViewModel(
         }
     }
 }
+
+
+
 
 
 

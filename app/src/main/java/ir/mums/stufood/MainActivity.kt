@@ -108,6 +108,7 @@ private fun App() {
             Screen.Reservation      -> Screen.Home
             Screen.Settings         -> settingsOrigin
             Screen.BuyFood          -> Screen.Home
+            Screen.FoodHistory      -> Screen.Settings
             Screen.ThemeSettings    -> Screen.Settings
             Screen.NotificationSettings -> notificationOrigin
             Screen.AnimationSettings -> Screen.Settings
@@ -146,6 +147,7 @@ private fun App() {
                     currentScreen = if (target == Screen.Home) settingsOrigin else target
                 })
                 Screen.Reservation -> ReservationHost(onBack = { currentScreen = Screen.Home })
+                Screen.FoodHistory -> FoodHistoryScreen(onBack = { currentScreen = Screen.Settings })
                 Screen.ThemeSettings -> ThemeSettingsScreen(onBack = { currentScreen = Screen.Settings })
                 Screen.NotificationSettings -> NotificationSettingsScreen(onBack = { currentScreen = notificationOrigin })
                 Screen.AnimationSettings -> AnimationSettingsScreen(onBack = { currentScreen = Screen.Settings })
@@ -251,5 +253,8 @@ private fun UpdatePrompt() {
         }
     }
 }
+
+
+
 
 

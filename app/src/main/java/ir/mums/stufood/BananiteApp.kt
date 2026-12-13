@@ -4,6 +4,7 @@ import android.app.Application
 import ir.mums.stufood.data.InMemoryCookieJar
 import ir.mums.stufood.data.StufoodRepository
 import ir.mums.stufood.data.UserPrefs
+import ir.mums.stufood.data.history.FoodHistoryStore
 import ir.mums.stufood.service.WeeklyReminder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,9 @@ class BananiteApp : Application() {
     val cookieJar by lazy { InMemoryCookieJar() }
     val repository by lazy { StufoodRepository(cookieJar, this) }
     val userPrefs by lazy { UserPrefs(this) }
+
+    /** Local food history (SQLite). Opened lazily; all of its writes run on its own background thread. */
+    val foodHistory by lazy { FoodHistoryStore(this, userPrefs) { repository.sessionEpoch.value } }
     val updateManager by lazy { ir.mums.stufood.data.UpdateManager(this, userPrefs) }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -51,3 +55,5 @@ class BananiteApp : Application() {
             private set
     }
 }
+
+

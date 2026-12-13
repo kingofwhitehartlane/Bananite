@@ -20,6 +20,9 @@ import ir.mums.stufood.ui.components.MultiScriptText
 /** "خلاصه رزروهای هفته": what is reserved for each day of the shown week. */
 @Composable
 internal fun NewWeekSummaryCard(summary: SummaryState) {
+    // The table is the site's (always Persian) data, so like the day cards it is laid out
+    // right-to-left: titles and text start at the right edge.
+    NewRtl {
     Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(4.dp)) {
         Column(
             modifier = Modifier.padding(16.dp).animateContentSize(),
@@ -75,5 +78,6 @@ internal fun NewWeekSummaryCard(summary: SummaryState) {
                 }
             }
         }
+    }
     }
 }

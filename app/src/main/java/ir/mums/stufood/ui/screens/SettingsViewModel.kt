@@ -88,8 +88,27 @@ class SettingsViewModel(
         prefs.clearCredentials()
     }
 
+    // -----------------------------------------------------------------------
+    // FOOD HISTORY (long-press reset options)
+    // -----------------------------------------------------------------------
+
+    private val history get() = BananiteApp.instance.foodHistory
+
+    /** The custom student id the history is saved for. Empty = follow the saved login. */
+    val historyCustomUserId: StateFlow<String> =
+        prefs.historyCustomUserId.stateIn(viewModelScope, SharingStarted.Lazily, "")
+
+    /** How many meals are stored right now (drives the "clear" row's subtitle). */
+    val historyEntryCount: StateFlow<Int> =
+        history.entryCount.stateIn(viewModelScope, SharingStarted.Lazily, 0)
+
+    fun setHistoryCustomUserId(id: String) { viewModelScope.launch { prefs.saveHistoryCustomUserId(id) } }
+    fun clearFoodHistory() = history.clearAll()
+
     fun resetThemeSettings() { viewModelScope.launch { prefs.resetThemeSettings() } }
     fun resetNotificationSettings() { viewModelScope.launch { prefs.resetNotificationSettings() } }
     fun resetAnimationSettings() { viewModelScope.launch { prefs.resetAnimationSettings() } }
     fun resetUpdateSettings() { viewModelScope.launch { prefs.resetUpdateSettings() } }
 }
+
+
