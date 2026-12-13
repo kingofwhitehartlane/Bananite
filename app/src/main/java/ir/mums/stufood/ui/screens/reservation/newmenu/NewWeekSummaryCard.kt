@@ -13,6 +13,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import ir.mums.stufood.ui.components.LoadingDots
 import ir.mums.stufood.ui.components.MultiScriptText
@@ -25,10 +28,14 @@ internal fun NewWeekSummaryCard(summary: SummaryState) {
     NewRtl {
     Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(4.dp)) {
         Column(
-            modifier = Modifier.padding(16.dp).animateContentSize(),
+            modifier = Modifier.fillMaxWidth().padding(16.dp).animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            MultiScriptText("خلاصه رزروهای هفته", style = MaterialTheme.typography.titleMedium)
+            MultiScriptText(
+                "خلاصه رزروهای هفته",
+                style = MaterialTheme.typography.titleMedium.rtl(),
+                modifier = Modifier.fillMaxWidth()
+            )
             HorizontalDivider()
             when (summary) {
                 SummaryState.Loading -> Row(
@@ -56,12 +63,17 @@ internal fun NewWeekSummaryCard(summary: SummaryState) {
                         if (index > 0) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                         }
-                        Column {
-                            MultiScriptText("${item.dayName} ${item.date}", style = MaterialTheme.typography.titleSmall)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            MultiScriptText(
+                                "${item.dayName} ${item.date}",
+                                style = MaterialTheme.typography.titleSmall.rtl(),
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             val reserved = item.dietName.isNotBlank()
                             MultiScriptText(
                                 if (reserved) item.dietName else "رزرو نشده",
-                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.fillMaxWidth(),
+                                style = MaterialTheme.typography.bodyMedium.rtl(),
                                 // "Nothing reserved" reads as secondary, reserved food as primary.
                                 color = if (reserved) MaterialTheme.colorScheme.onSurface
                                 else MaterialTheme.colorScheme.onSurfaceVariant
@@ -69,7 +81,8 @@ internal fun NewWeekSummaryCard(summary: SummaryState) {
                             item.selfName?.let {
                                 MultiScriptText(
                                     "سلف: $it",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    style = MaterialTheme.typography.bodySmall.rtl(),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -81,3 +94,7 @@ internal fun NewWeekSummaryCard(summary: SummaryState) {
     }
     }
 }
+
+/** Persian text: right-to-left reading order, starting at the right edge, whatever the app's own direction. */
+private fun TextStyle.rtl(): TextStyle =
+    copy(textDirection = TextDirection.Rtl, textAlign = TextAlign.Start)

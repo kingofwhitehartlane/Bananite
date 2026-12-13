@@ -193,6 +193,9 @@ private fun NewDayBody(
                 onCancel = {},
                 onRequestExchange = { vm.openExchange(ui.index, it) },
                 onCancelExchange = { vm.requestCancelExchange(ui.index, it) },
+                commentBsid = vm.commentBsid(ui),
+                onComment = { vm.openComment(ui.index) },
+                actionsEnabled = enabled,
                 haptic = haptic
             )
 
@@ -287,6 +290,8 @@ private fun NewDayBody(
                             onRequestExchange = { vm.openExchange(ui.index, it) },
                             onCancelExchange = { vm.requestCancelExchange(ui.index, it) },
                             actionsEnabled = enabled,
+                            commentBsid = vm.commentBsid(ui),
+                            onComment = { vm.openComment(ui.index) },
                             haptic = haptic
                         )
                     }
@@ -298,14 +303,14 @@ private fun NewDayBody(
     }
 }
 
-/** Deliver / reject / comment: only the new site offers these; shown only when the site allows them. */
+/** Deliver / reject: only the new site offers these; shown only when the site allows them.
+ *  ("ثبت نظر" lives in the food row, next to the exchange / cancel buttons.) */
 @Composable
 private fun NewDayFooter(ui: NewDayUi, enabled: Boolean, vm: NewReservationViewModel, haptic: (HapticType) -> Unit) {
     val d = ui.day
     val showDeliver = d.hasReservation && d.allowDelivery
     val showReject = d.allowNotDelivery
-    val showComment = vm.commentBsid(ui) > 0
-    if (!showDeliver && !showReject && !showComment) return
+    if (!showDeliver && !showReject) return
 
     // Equal-height buttons even if one label wraps to two lines.
     Row(
@@ -327,14 +332,6 @@ private fun NewDayFooter(ui: NewDayUi, enabled: Boolean, vm: NewReservationViewM
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 contentPadding = PaddingValues(horizontal = 8.dp)
             ) { FooterLabel("عدم تحویل غذا") }
-        }
-        if (showComment) {
-            OutlinedButton(
-                onClick = { haptic(HapticType.CLICK); vm.openComment(ui.index) },
-                enabled = enabled,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                contentPadding = PaddingValues(horizontal = 8.dp)
-            ) { FooterLabel("ثبت نظر") }
         }
     }
 }

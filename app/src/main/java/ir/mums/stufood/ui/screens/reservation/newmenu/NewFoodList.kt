@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material.icons.filled.RemoveCircle
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.HorizontalDivider
@@ -39,6 +40,9 @@ internal fun NewFoodList(
     onCancelExchange: ((NewFood) -> Unit)? = null,
     /** False while a request for this day is in flight: the exchange buttons are disabled. */
     actionsEnabled: Boolean = true,
+    /** bsid of the food that can be commented on ("ثبت نظر"); 0 when none. */
+    commentBsid: Long = 0L,
+    onComment: (() -> Unit)? = null,
     haptic: (HapticType) -> Unit
 ) {
     if (options.isEmpty()) return
@@ -50,11 +54,13 @@ internal fun NewFoodList(
                 day = day,
                 option = option,
                 selectable = selectable,
-                actionsEnabled = actionsEnabled,
                 onSelect = onSelect,
                 onCancel = onCancel,
                 onRequestExchange = onRequestExchange,
                 onCancelExchange = onCancelExchange,
+                canComment = onComment != null && commentBsid > 0 && option.bsid == commentBsid,
+                onComment = onComment,
+                actionsEnabled = actionsEnabled,
                 haptic = haptic
             )
         }
@@ -71,6 +77,8 @@ private fun NewFoodRow(
     onCancel: (NewFood) -> Unit,
     onRequestExchange: ((NewFood) -> Unit)?,
     onCancelExchange: ((NewFood) -> Unit)?,
+    canComment: Boolean,
+    onComment: (() -> Unit)?,
     haptic: (HapticType) -> Unit
 ) {
     // A food can only be picked while the site allows reserving the day, and never once it was received.
@@ -117,6 +125,23 @@ private fun NewFoodRow(
                     Money.formatRialAsToman(rial),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // ---- Comment ("ثبت نظر"): only for the received food the site allows a comment on ----
+        if (canComment && onComment != null) {
+            IconButton(
+                onClick = {
+                    haptic(HapticType.CLICK)
+                    onComment()
+                },
+                enabled = actionsEnabled
+            ) {
+                Icon(
+                    Icons.Default.RateReview,
+                    contentDescription = "ثبت نظر",
+                    tint = scheme.primary
                 )
             }
         }
