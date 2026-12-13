@@ -10,6 +10,8 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -210,6 +212,8 @@ fun ThemeSettingsScreen(
                 var fontExpanded by remember { mutableStateOf(false) }
                 val currentFont = PersianFontOptions.firstOrNull { it.id == persianFont } ?: PersianFontOptions.first()
 
+                // Persian font picker: always right-to-left.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 ExposedDropdownMenuBox(
                     expanded = fontExpanded,
                     onExpandedChange = { fontExpanded = !fontExpanded }
@@ -249,6 +253,7 @@ fun ThemeSettingsScreen(
                             )
                         }
                     }
+                }
                 }
                 Text(
                     text = "Applies to Persian text such as food names and messages.",

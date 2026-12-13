@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,16 +67,19 @@ internal fun alefFamily(hght: Float, kshd: Float): FontFamily = FontFamily(
  */
 @Composable
 fun WelcomeLabel(modifier: Modifier = Modifier) {
-    Text(
-        text = "خوش آمدید",
-        style = TextStyle(
-            fontFamily = alefFamily(LABEL_HGHT, LABEL_KSHD),
-            fontSize = LABEL_SIZE_SP.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Right
-        ),
-        modifier = modifier
-    )
+    // Persian text: always right-to-left, whatever the app locale.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Text(
+            text = "خوش آمدید",
+            style = TextStyle(
+                fontFamily = alefFamily(LABEL_HGHT, LABEL_KSHD),
+                fontSize = LABEL_SIZE_SP.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Right
+            ),
+            modifier = modifier
+        )
+    }
 }
 
 /**
@@ -87,8 +93,11 @@ fun WelcomeBanner(
     modifier: Modifier = Modifier
 ) {
     if (studentName.isNullOrBlank()) return
-    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        AnimatedAlefName(name = studentName, animationType = animationType, bounciness = bounciness)
+    // Pinned to the right edge in every locale (layout LTR, name text RTL).
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+            AnimatedAlefName(name = studentName, animationType = animationType, bounciness = bounciness)
+        }
     }
 }
 
@@ -237,18 +246,20 @@ private fun AnimatedAlefName(name: String, animationType: String, bounciness: St
         }
 
         if (ready) {
-            Text(
-                text = name,
-                style = TextStyle(
-                    fontFamily = alefFamily(hght.value, kshd.value),
-                    fontSize = fontSizeSp.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                    textAlign = TextAlign.Right
-                ),
-                modifier = Modifier.fillMaxWidth(),
-                maxLines = 1,              // NEW — hard backstop so even a future mismatch clips instead of wrapping
-                softWrap = false           // NEW
-            )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Text(
+                    text = name,
+                    style = TextStyle(
+                        fontFamily = alefFamily(hght.value, kshd.value),
+                        fontSize = fontSizeSp.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Right
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 1,              // NEW — hard backstop so even a future mismatch clips instead of wrapping
+                    softWrap = false           // NEW
+                )
+            }
         }
     }
 }

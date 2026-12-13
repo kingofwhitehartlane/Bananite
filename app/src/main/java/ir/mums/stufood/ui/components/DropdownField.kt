@@ -13,6 +13,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,7 +37,9 @@ fun DropdownField(
     selectedValue: String,
     enabled: Boolean,
     onSelected: (String) -> Unit,
-    haptic: (HapticType) -> Unit
+    haptic: (HapticType) -> Unit,
+    /** Persian dropdowns (site data like meals and selfs) are always right-to-left; English ones follow the app. */
+    forceRtl: Boolean = options.any { opt -> opt.first.any { c -> c in '\u0600'..'\u06FF' } }
 ) {
     var expanded by remember { mutableStateOf(false) }
     // Fallback to "انتخاب کنید" if the value is "0" but somehow missing from options
@@ -42,6 +47,9 @@ fun DropdownField(
     
     // ExposedDropdownMenuBox MUST be the direct parent of ExposedDropdownMenu 
     // to provide the correct Composable context and avoid compilation errors.
+    CompositionLocalProvider(
+        LocalLayoutDirection provides if (forceRtl) LayoutDirection.Rtl else LocalLayoutDirection.current
+    ) {
     ExposedDropdownMenuBox(
         expanded = expanded,
         onExpandedChange = { if (enabled) expanded = !expanded }
@@ -110,5 +118,6 @@ fun DropdownField(
                 )
             }
         }
+    }
     }
 }

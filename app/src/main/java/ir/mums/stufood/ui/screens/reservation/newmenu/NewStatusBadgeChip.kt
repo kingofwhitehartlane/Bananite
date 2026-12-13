@@ -29,7 +29,9 @@ internal fun NewStatusBadgeChip(header: NewDayHeader, modifier: Modifier = Modif
         NewDayHeader.NOT_RECEIVED -> scheme.errorContainer to scheme.onErrorContainer
         NewDayHeader.RECEIVED ->
             if (dark) Color(0xFF1F4D24) to Color(0xFFC8E6C9) else Color(0xFFC8E6C9) to Color(0xFF1B5E20)
-        NewDayHeader.CAN_CHANGE -> scheme.primaryContainer to scheme.onPrimaryContainer
+        // Toned down: a faint tint of the Material primary container instead of the full-strength colour.
+        NewDayHeader.CAN_CHANGE ->
+            scheme.primaryContainer.copy(alpha = 0.35f) to scheme.onPrimaryContainer.copy(alpha = 0.8f)
         NewDayHeader.DAY_SALE,
         NewDayHeader.ONLINE_DAY_SALE -> scheme.secondaryContainer to scheme.onSecondaryContainer
         NewDayHeader.ONLINE_DAY_SALE_WAITING -> scheme.tertiaryContainer to scheme.onTertiaryContainer

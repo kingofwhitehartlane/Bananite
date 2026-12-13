@@ -413,16 +413,21 @@ fun BuyFoodScreen(
 
                 var expanded by remember { mutableStateOf(false) }
                 val mealLabel = page.mealOptions.firstOrNull { it.second == state.meal }?.first.orEmpty()
+                // "همه وعده ها" (all meals) is selected: outline the box in red until a real meal is picked.
+                val allMealsSelected = state.meal == "-1" ||
+                    mealLabel.replace(" ", "").replace("\u200c", "").contains("همهوعده")
                 // Built the same way as JalaliDateField (read-only OutlinedTextField with a
                 // transparent click overlay) so both boxes are guaranteed the same height.
                 Column(modifier = Modifier.weight(1f)) {
+                    // The meal list comes from the site (Persian): always right-to-left.
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Box {
                         OutlinedTextField(
                             value = mealLabel,
                             onValueChange = {},
                             readOnly = true,
                             singleLine = true,
-                            isError = state.mealError,
+                            isError = allMealsSelected,
                             label = { Text("Meal") },
                             textStyle = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
                             trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null) },
@@ -458,6 +463,7 @@ fun BuyFoodScreen(
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(start = 16.dp, top = 4.dp)
                         )
+                    }
                     }
                 }
             }
@@ -724,7 +730,9 @@ private fun AutoBuyFoodsDialog(
 
                     picker.foods.isEmpty() -> Text(
                         picker.message ?: "No foods found.",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (picker.message != null) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurface
                     )
 
                     else -> {

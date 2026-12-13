@@ -38,7 +38,14 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -94,7 +101,46 @@ internal fun NewReservationContent(
         // ---- Meal + week navigation ----
         Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(4.dp)) {
             Column(modifier = Modifier.padding(16.dp).animateContentSize()) {
-                Text("Meal & week", style = MaterialTheme.typography.titleLarge)
+                // Title on the left, the week range in a thin grey pill on the right (always, any locale).
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "Meal & week",
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        // The range slides in the direction you navigated.
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.Transparent,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            AnimatedContent(
+                                targetState = state.weekStart,
+                                transitionSpec = {
+                                    val dir = if (targetState.isAfter(initialState)) 1 else -1
+                                    (slideInHorizontally(tween(260)) { w -> w * dir / 3 } + fadeIn(tween(260)))
+                                        .togetherWith(slideOutHorizontally(tween(260)) { w -> -w * dir / 3 } + fadeOut(tween(120)))
+                                },
+                                label = "weekRange"
+                            ) { weekStart ->
+                                Text(
+                                    WeekMath.jalaliRangeLabel(weekStart),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
 
                 if (state.meals.isNotEmpty()) {
@@ -141,24 +187,6 @@ internal fun NewReservationContent(
                         Spacer(Modifier.width(4.dp))
                         Icon(Icons.Default.ChevronRight, contentDescription = null)
                     }
-                }
-                // The range slides in the direction you navigated.
-                AnimatedContent(
-                    targetState = state.weekStart,
-                    transitionSpec = {
-                        val dir = if (targetState.isAfter(initialState)) 1 else -1
-                        (slideInHorizontally(tween(260)) { w -> w * dir / 3 } + fadeIn(tween(260)))
-                            .togetherWith(slideOutHorizontally(tween(260)) { w -> -w * dir / 3 } + fadeOut(tween(120)))
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                    label = "weekRange"
-                ) { weekStart ->
-                    Text(
-                        WeekMath.jalaliRangeLabel(weekStart),
-                        style = MaterialTheme.typography.titleMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
                 }
                 AnimatedVisibility(
                     visible = !state.isCurrentWeek,
@@ -250,5 +278,3 @@ internal fun NewReservationContent(
         }
     }
 }
-
-

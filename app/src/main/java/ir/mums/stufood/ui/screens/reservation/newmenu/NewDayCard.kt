@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
@@ -33,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -70,14 +68,14 @@ internal fun NewDayCard(
                 )
             ),
         elevation = CardDefaults.cardElevation(4.dp),
-        // Today's card is outlined so it can be found at a glance.
-        border = if (day.isToday) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
+        // Today's card is outlined (neutral Material outline) so it can be found at a glance.
+        border = if (day.isToday) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline) else null
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // ---- Header: date (+ lock icon, + "today" chip) at the start, status badge
+            // ---- Header: date (+ lock icon) at the start, status badge
             // (or a busy spinner while this specific day is mid-postback) at the end ----
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -99,19 +97,6 @@ internal fun NewDayCard(
                             else MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(16.dp)
                         )
-                    }
-                    if (day.isToday) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            shape = CircleShape
-                        ) {
-                            MultiScriptText(
-                                "امروز",
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
                     }
                 }
                 if (isBusy) {
@@ -363,5 +348,3 @@ private fun selfChoices(ui: NewDayUi): List<Pair<String, String>> =
     remember(ui.day.selfOptions) {
         listOf("انتخاب سلف" to "0") + ui.day.selfOptions.map { it.name to it.id.toString() }
     }
-
-

@@ -406,29 +406,12 @@ fun SettingsScreen(
 /** The settings sub-menus that can be reset individually from the long-press dialog. */
 private enum class ResetSection(
     val title: String,
-    val subtitle: String,
     val icon: ImageVector
 ) {
-    THEME(
-        "Theme & Color",
-        "Theme mode, OLED black, palette and Persian font",
-        Icons.Default.Palette
-    ),
-    NOTIFICATIONS(
-        "Notifications",
-        "Background run, live notifications and food-found sound",
-        Icons.Default.Notifications
-    ),
-    ANIMATIONS(
-        "Animations",
-        "Welcome name, bounciness, credit transition and 3D wheels",
-        Icons.Default.Animation
-    ),
-    UPDATES(
-        "Releases & Issues",
-        "Automatic update checking",
-        Icons.Default.NewReleases
-    )
+    THEME("Theme & Color", Icons.Default.Palette),
+    NOTIFICATIONS("Notifications", Icons.Default.Notifications),
+    ANIMATIONS("Animations", Icons.Default.Animation),
+    UPDATES("Releases & Issues", Icons.Default.NewReleases)
 }
 
 /**
@@ -454,7 +437,7 @@ private fun ResetOptionsDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.RestartAlt, contentDescription = null) },
-        title = { Text("Reset options") },
+        title = { Text("Reset options", style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(
                 modifier = Modifier
@@ -480,9 +463,9 @@ private fun ResetOptionsDialog(
                             haptic(HapticType.HEAVY)
                             onForgetLogin()
                         }
-                        .padding(14.dp),
+                        .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
                         Icons.Default.PersonOff,
@@ -492,7 +475,7 @@ private fun ResetOptionsDialog(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             "Forget saved login",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.error
                         )
                         Text(
@@ -536,7 +519,7 @@ private fun ResetOptionsDialog(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "Reset one section",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
@@ -553,29 +536,27 @@ private fun ResetOptionsDialog(
                                 onResetSection(section)
                                 resetDone[section] = true
                             }
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
                             section.icon,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
                         )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(section.title, style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                if (done) "Back to defaults" else section.subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (done) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            section.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
                         if (done) {
                             Icon(
                                 Icons.Default.CheckCircle,
                                 contentDescription = "Reset done",
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -616,15 +597,15 @@ private fun HistoryOptionRow(
                 haptic(if (danger) HapticType.HEAVY else HapticType.CLICK)
                 onClick()
             }
-            .padding(14.dp),
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = tint)
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = tint
             )
             Text(
@@ -638,7 +619,8 @@ private fun HistoryOptionRow(
             Icon(
                 Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = tint.copy(alpha = 0.7f)
+                tint = tint.copy(alpha = 0.7f),
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -768,5 +750,3 @@ private fun SubMenuItem(
         )
     }
 }
-
-

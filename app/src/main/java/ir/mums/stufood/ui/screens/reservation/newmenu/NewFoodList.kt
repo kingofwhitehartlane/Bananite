@@ -1,8 +1,5 @@
 package ir.mums.stufood.ui.screens.reservation.newmenu
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,11 +17,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import ir.mums.stufood.data.reservation.NewDay
@@ -82,18 +77,10 @@ private fun NewFoodRow(
     val interactive = selectable && day.canReserve && !option.received
     val scheme = MaterialTheme.colorScheme
 
-    // The reserved food gets a soft highlight that fades in/out as the selection moves.
-    val highlight by animateColorAsState(
-        targetValue = if (option.selected) scheme.primaryContainer.copy(alpha = 0.45f) else Color.Transparent,
-        animationSpec = tween(220),
-        label = "foodRowHighlight"
-    )
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(highlight)
             .let {
                 if (interactive) {
                     // ONE click target for the whole row (the radio itself is display-only), so the

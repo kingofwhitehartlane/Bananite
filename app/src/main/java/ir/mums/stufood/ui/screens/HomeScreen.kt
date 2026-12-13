@@ -33,6 +33,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
@@ -81,6 +84,9 @@ fun HomeScreen(
 
     Scaffold(
         topBar = {
+            // Header layout is fixed left-to-right in every locale: Bananite + icon on the
+            // left, the (right-to-left) welcome text on the right.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             TopAppBar(
                 title = {
                     Row(
@@ -115,6 +121,7 @@ fun HomeScreen(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             )
+            }
         }
     ) { padding ->
         Column(
