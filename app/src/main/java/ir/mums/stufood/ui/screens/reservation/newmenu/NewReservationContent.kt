@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import ir.mums.stufood.data.reservation.WeekMath
 import ir.mums.stufood.ui.components.DropdownField
+import ir.mums.stufood.ui.theme.AppFontFamily
 
 @Composable
 internal fun NewReservationContent(
@@ -132,13 +133,12 @@ internal fun NewReservationContent(
                             ) { weekStart ->
                                 Text(
                                     WeekMath.jalaliRangeLabel(weekStart),
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = AppFontFamily),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                 )
                             }
-                        }
                     }
                 }
                 Spacer(Modifier.height(12.dp))

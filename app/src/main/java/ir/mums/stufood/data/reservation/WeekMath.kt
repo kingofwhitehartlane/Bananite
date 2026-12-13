@@ -5,6 +5,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
+import java.util.Locale
 
 /** Week arithmetic for the new menu. Weeks run Saturday..Friday and are keyed by their Saturday. */
 object WeekMath {
@@ -24,9 +25,12 @@ object WeekMath {
     /** Date of [dayIndex] (0 = Saturday) in the week starting at [weekStart]. */
     fun dateOf(weekStart: LocalDate, dayIndex: Int): LocalDate = weekStart.plusDays(dayIndex.toLong())
 
-    /** "1405/09/21 – 1405/09/27" */
+    /** "09/21 – 09/27" */
     fun jalaliRangeLabel(weekStart: LocalDate): String {
-        fun j(d: LocalDate) = JalaliCalendar.gregorianToJalali(d.year, d.monthValue, d.dayOfMonth).format()
+        fun j(d: LocalDate): String {
+            val jalali = JalaliCalendar.gregorianToJalali(d.year, d.monthValue, d.dayOfMonth)
+            return String.format(Locale.US, "%02d/%02d", jalali.month, jalali.day)
+        }
         return "${j(weekStart)} – ${j(weekStart.plusDays(6))}"
     }
 }
