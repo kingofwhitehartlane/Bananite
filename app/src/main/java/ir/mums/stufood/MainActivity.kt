@@ -113,6 +113,7 @@ private fun App() {
             Screen.NotificationSettings -> notificationOrigin
             Screen.AnimationSettings -> Screen.Settings
             Screen.ReleasesSettings -> Screen.Settings
+            Screen.DataManagement   -> Screen.Settings
             else                    -> Screen.Home
         }
     }
@@ -152,6 +153,7 @@ private fun App() {
                 Screen.NotificationSettings -> NotificationSettingsScreen(onBack = { currentScreen = notificationOrigin })
                 Screen.AnimationSettings -> AnimationSettingsScreen(onBack = { currentScreen = Screen.Settings })
                 Screen.ReleasesSettings -> ReleasesSettingsScreen(onBack = { currentScreen = Screen.Settings })
+                Screen.DataManagement -> DataManagementScreen(onBack = { currentScreen = Screen.Settings })
                 Screen.BuyFood -> BuyFoodScreen(
                     onBack = { currentScreen = Screen.Home },
                     onOpenNotificationSettings = {
@@ -253,8 +255,3 @@ private fun UpdatePrompt() {
         }
     }
 }
-
-
-
-
-

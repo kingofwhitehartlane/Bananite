@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
@@ -35,19 +36,15 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     object NotificationSettings : Screen("notification_settings", "Notifications", Icons.Default.Notifications)
     object AnimationSettings : Screen("animation_settings", "Animations", Icons.Default.Animation)
     object ReleasesSettings : Screen("releases_settings", "Releases & Issues", Icons.Default.NewReleases)
+    object DataManagement : Screen("data_management", "Data / Preference Management", Icons.Default.Storage)
 
     companion object {
         /** Every screen. Lazy so the object singletons are not touched during class init. */
         val all: List<Screen> by lazy {
-            listOf(Login, Home, Reservation, BuyFood, Settings, FoodHistory, ThemeSettings, NotificationSettings, AnimationSettings, ReleasesSettings)
+            listOf(Login, Home, Reservation, BuyFood, Settings, FoodHistory, ThemeSettings, NotificationSettings, AnimationSettings, ReleasesSettings, DataManagement)
         }
 
         /** Inverse of [route]; used to restore the current screen after the activity is recreated. */
         fun fromRoute(route: String?): Screen? = all.firstOrNull { it.route == route }
     }
 }
-
-
-
-
-

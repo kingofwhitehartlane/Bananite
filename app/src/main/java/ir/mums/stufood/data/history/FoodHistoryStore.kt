@@ -15,6 +15,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.Executors
 
 private const val TAG = "FoodHistory"
@@ -36,7 +39,7 @@ private const val TAG = "FoodHistory"
  *
  * ── Whose history is saved ─────────────────────────────────────────────────────────
  * Only one student is tracked: the custom history id if one is set (Food History → the
- * "Food history ID" card at the bottom), otherwise the student whose login is remembered
+ * ID button on the profile card), otherwise the student whose login is remembered
  * on this device. Data of anybody else who happens to be logged in is ignored.
  *
  * ── Never slows the app down ───────────────────────────────────────────────────────
@@ -233,6 +236,109 @@ class FoodHistoryStore(
     }
 
     private fun bump() = _revision.update { it + 1 }
+
+    // ------------------------------------------------------------------ backup / restore
+
+    // Only these columns are ever read from a backup file. Column names go straight into the
+    // INSERT statement, so a file must never be able to name one that is not ours.
+    private val userColumns = setOf("user_id", "name", "credit", "updated_at")
+    private val foodColumns = setOf(
+        "user_id", "meal_key", "date", "meal_id", "meal_name", "day_name", "food_id", "food_name",
+        "self_name", "price_rial", "state", "header_class", "received", "on_sale", "from_buy_food",
+        "first_seen_at", "seen_at"
+    )
+
+    /** Every student and every saved meal, as raw table rows: {"users": [...], "foods": [...]}. */
+    suspend fun exportTable(): JSONObject = withContext(Dispatchers.IO) {
+        val db = helper.readableDatabase
+        JSONObject()
+            .put("users", dumpTable(db, HistoryTables.USERS))
+            .put("foods", dumpTable(db, HistoryTables.FOODS))
+    }
+
+    private fun dumpTable(db: SQLiteDatabase, table: String): JSONArray {
+        val rows = JSONArray()
+        db.query(table, null, null, null, null, null, null).use { c ->
+            val names = c.columnNames
+            while (c.moveToNext()) {
+                val row = JSONObject()
+                for (i in names.indices) {
+                    when (c.getType(i)) {
+                        Cursor.FIELD_TYPE_NULL -> row.put(names[i], JSONObject.NULL)
+                        Cursor.FIELD_TYPE_INTEGER -> row.put(names[i], c.getLong(i))
+                        Cursor.FIELD_TYPE_FLOAT -> row.put(names[i], c.getDouble(i))
+                        else -> row.put(names[i], c.getString(i))
+                    }
+                }
+                rows.put(row)
+            }
+        }
+        return rows
+    }
+
+    /**
+     * Merges a backup made by [exportTable] into the database. A row is only written when the
+     * file's copy is newer than what is stored (or nothing is stored), and nothing is ever
+     * deleted, so restoring an old file cannot cost the meals saved since. Runs on the writer
+     * thread like every other write. Returns how many meal rows were added or updated.
+     */
+    suspend fun importTable(json: JSONObject): Int = scope.async {
+        val db = helper.writableDatabase
+        var meals = 0
+        db.beginTransaction()
+        try {
+            mergeRows(db, HistoryTables.USERS, userColumns, listOf("user_id"), "updated_at", json.optJSONArray("users"))
+            meals = mergeRows(
+                db, HistoryTables.FOODS, foodColumns, listOf("user_id", "meal_key", "date"),
+                "seen_at", json.optJSONArray("foods")
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        bump()
+        meals
+    }.await()
+
+    private fun mergeRows(
+        db: SQLiteDatabase,
+        table: String,
+        columns: Set<String>,
+        keyColumns: List<String>,
+        stampColumn: String,
+        rows: JSONArray?
+    ): Int {
+        if (rows == null) return 0
+        var changed = 0
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            val values = ContentValues()
+            for (col in columns) {
+                if (!row.has(col) || row.isNull(col)) continue
+                when (val v = row.get(col)) {
+                    is Int -> values.put(col, v.toLong())
+                    is Long -> values.put(col, v)
+                    is Double -> values.put(col, v)
+                    is Boolean -> values.put(col, if (v) 1L else 0L)
+                    is String -> values.put(col, v)
+                    else -> Unit
+                }
+            }
+            if (keyColumns.any { values.getAsString(it).isNullOrEmpty() }) continue
+
+            val where = keyColumns.joinToString(" AND ") { "$it = ?" }
+            val args = keyColumns.map { values.getAsString(it) }.toTypedArray()
+            val stored = db.query(table, arrayOf(stampColumn), where, args, null, null, null, "1")
+                .use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+            val incoming = values.getAsLong(stampColumn) ?: 0L
+            if (stored != null && stored >= incoming) continue
+
+            // insertWithOnConflict reports a row that breaks a constraint as -1 instead of
+            // throwing, so one bad row cannot abort the whole restore.
+            if (db.insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L) changed++
+        }
+        return changed
+    }
 
     /**
      * The student this data may be saved for, or null to save nothing.

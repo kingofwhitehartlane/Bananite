@@ -6,17 +6,24 @@ import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
 import java.io.IOException
 import java.security.GeneralSecurityException
 
@@ -417,5 +424,107 @@ class UserPrefs(private val context: Context) {
         context.uiDataStore.edit { prefs ->
             prefs.remove(AUTO_UPDATE)
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // BACKUP / RESTORE (Settings -> Data / Preference Management)
+    //
+    // Two independent sections, matching the backup options:
+    //   settings  every UI setting in the DataStore, as {name: {"t": type, "v": value}}
+    //   user      the remembered login (student ID + password) and the food-history ID
+    // The history ID is data about the history, not a UI setting, so it travels with
+    // the user section and is skipped by the settings export / import.
+    // -----------------------------------------------------------------------
+
+    /** Every stored UI setting. Unknown value types are skipped rather than failing the backup. */
+    suspend fun exportSettings(): JSONObject {
+        val out = JSONObject()
+        context.uiDataStore.data.first().asMap().forEach { (key, value) ->
+            if (key.name == HISTORY_CUSTOM_USER_ID.name) return@forEach
+            val entry = JSONObject()
+            when (value) {
+                is String -> { entry.put("t", "s"); entry.put("v", value) }
+                is Boolean -> { entry.put("t", "b"); entry.put("v", value) }
+                is Int -> { entry.put("t", "i"); entry.put("v", value) }
+                is Long -> { entry.put("t", "l"); entry.put("v", value) }
+                is Float -> { entry.put("t", "f"); entry.put("v", value.toDouble()) }
+                is Double -> { entry.put("t", "d"); entry.put("v", value) }
+                is Set<*> -> {
+                    entry.put("t", "ss")
+                    entry.put("v", JSONArray(value.map { it.toString() }))
+                }
+                else -> return@forEach
+            }
+            out.put(key.name, entry)
+        }
+        return out
+    }
+
+    /**
+     * Replaces the UI settings with the ones in [json]: anything the file does not mention goes
+     * back to its default. The history ID is left alone. Entries that are malformed are skipped.
+     * Returns how many settings were applied.
+     */
+    suspend fun importSettings(json: JSONObject): Int {
+        var applied = 0
+        context.uiDataStore.edit { p ->
+            p.asMap().keys
+                .filter { it.name != HISTORY_CUSTOM_USER_ID.name }
+                .forEach { p.remove(it) }
+            val names = json.keys()
+            while (names.hasNext()) {
+                val name = names.next()
+                if (name == HISTORY_CUSTOM_USER_ID.name) continue
+                val e = json.optJSONObject(name) ?: continue
+                try {
+                    when (e.optString("t")) {
+                        "s" -> p[stringPreferencesKey(name)] = e.getString("v")
+                        "b" -> p[booleanPreferencesKey(name)] = e.getBoolean("v")
+                        "i" -> p[intPreferencesKey(name)] = e.getInt("v")
+                        "l" -> p[longPreferencesKey(name)] = e.getLong("v")
+                        "f" -> p[floatPreferencesKey(name)] = e.getDouble("v").toFloat()
+                        "d" -> p[doublePreferencesKey(name)] = e.getDouble("v")
+                        "ss" -> {
+                            val a = e.getJSONArray("v")
+                            p[stringSetPreferencesKey(name)] = (0 until a.length()).map { a.getString(it) }.toSet()
+                        }
+                        else -> continue
+                    }
+                    applied++
+                } catch (_: JSONException) {
+                    // A broken entry costs only itself.
+                }
+            }
+        }
+        return applied
+    }
+
+    /** The remembered login and the food-history ID. The password is included in plain text. */
+    suspend fun exportUser(): JSONObject = JSONObject().apply {
+        put("username", _username.value)
+        put("password", _password.value)
+        put("remember", _rememberMe.value)
+        put("historyCustomUserId", context.uiDataStore.data.first()[HISTORY_CUSTOM_USER_ID] ?: "")
+    }
+
+    /** Replaces the remembered login and the food-history ID with the ones in [json]. */
+    suspend fun importUser(json: JSONObject) {
+        val user = json.optString("username", "")
+        val pass = json.optString("password", "")
+        val remember = json.optBoolean("remember", true)
+        if (user.isBlank()) {
+            clearCredentials()
+        } else {
+            securePrefs.edit().apply {
+                putString(KEY_USERNAME, user)
+                putString(KEY_PASSWORD, pass)
+                putBoolean(KEY_REMEMBER, remember)
+                apply()
+            }
+            _username.value = user
+            _password.value = pass
+            _rememberMe.value = remember
+        }
+        saveHistoryCustomUserId(json.optString("historyCustomUserId", ""))
     }
 }

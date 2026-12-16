@@ -6,10 +6,7 @@ import ir.mums.stufood.BananiteApp
 import ir.mums.stufood.data.AppLogs
 import ir.mums.stufood.data.UserPrefs
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class SettingsViewModel(
@@ -61,46 +58,4 @@ class SettingsViewModel(
     val logLevel: StateFlow<AppLogs.Level> = _logLevel
     fun refreshLogs() { viewModelScope.launch { _logs.value = AppLogs.read(_logLevel.value) } }
     fun setLogLevel(level: AppLogs.Level) { _logLevel.value = level; refreshLogs() }
-
-    // RESET
-    fun resetToDefaults() {
-        viewModelScope.launch { prefs.resetToDefaults() }
-    }
-
-    // -----------------------------------------------------------------------
-    // LONG-PRESS RESET OPTIONS (Settings reset button)
-    // -----------------------------------------------------------------------
-
-    /** True while a student ID / password is actually remembered on this device. */
-    val hasSavedLogin: StateFlow<Boolean> =
-        prefs.username.map { it.isNotBlank() }
-            .stateIn(viewModelScope, SharingStarted.Lazily, false)
-
-    /**
-     * Forgets the remembered login (the previously unused [UserPrefs.clearCredentials]).
-     * Only wipes the stored credentials — the current in-memory session stays signed
-     * in until the user logs out from the home screen.
-     */
-    fun forgetSavedLogin() {
-        prefs.clearCredentials()
-    }
-
-    // -----------------------------------------------------------------------
-    // FOOD HISTORY (long-press reset options)
-    //
-    // The custom history ID setting moved to the Food History screen itself
-    // (FoodHistoryViewModel); only clearing the stored data stays here.
-    // -----------------------------------------------------------------------
-    private val history get() = BananiteApp.instance.foodHistory
-
-    /** How many meals are stored right now (drives the "clear" row's subtitle). */
-    val historyEntryCount: StateFlow<Int> =
-        history.entryCount.stateIn(viewModelScope, SharingStarted.Lazily, 0)
-
-    fun clearFoodHistory() = history.clearAll()
-
-    fun resetThemeSettings() { viewModelScope.launch { prefs.resetThemeSettings() } }
-    fun resetNotificationSettings() { viewModelScope.launch { prefs.resetNotificationSettings() } }
-    fun resetAnimationSettings() { viewModelScope.launch { prefs.resetAnimationSettings() } }
-    fun resetUpdateSettings() { viewModelScope.launch { prefs.resetUpdateSettings() } }
 }

@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.History
@@ -51,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -59,6 +61,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.input.KeyboardType
@@ -93,8 +96,9 @@ private const val HistoryProfileKey = "historyProfileBounds"
  *
  * The profile card collapses into a small name pill in the top bar on scroll, using the
  * same nested-scroll + fade/morph pattern as the reservation menus (it follows the same
- * "Credit Balance Transition" animation setting). The "Food history ID" card at the very
- * bottom decides whose history is saved; it is reachable even when nothing is stored yet.
+ * "Credit Balance Transition" animation setting). The small edit button next to the student's
+ * ID on the profile card decides whose history is saved. When nothing is stored yet there is no
+ * profile card, so the same button sits in the top bar instead.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -206,10 +210,15 @@ fun FoodHistoryScreen(
         }
     }
 
-    // ---- Custom history ID (moved here from the Settings long-press reset menu) ----
+    // ---- Custom history ID (button on the profile card; top bar when the history is empty) ----
+    val openIdDialog = {
+        haptic(HapticType.CLICK)
+        showIdDialog = true
+    }
     if (showIdDialog) {
         HistoryIdDialog(
             current = customId,
+            savedLoginId = savedLoginId,
             haptic = haptic,
             onSave = { id ->
                 vm.setHistoryCustomUserId(id)
@@ -269,6 +278,11 @@ fun FoodHistoryScreen(
                                         .padding(end = 12.dp)
                                 )
                             }
+                        } else if (ui is HistoryUi.Empty) {
+                            // No profile card to hold the ID button yet, so it lives up here.
+                            IconButton(onClick = openIdDialog) {
+                                Icon(Icons.Default.Badge, contentDescription = "Food history ID")
+                            }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -319,6 +333,7 @@ fun FoodHistoryScreen(
                                         ProfileCard(
                                             user = content.user,
                                             stats = content.stats,
+                                            onEditId = openIdDialog,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .sharedBounds(
@@ -342,6 +357,7 @@ fun FoodHistoryScreen(
                                     ProfileCard(
                                         user = content.user,
                                         stats = content.stats,
+                                        onEditId = openIdDialog,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             // Always measures at full height even while the box
@@ -396,19 +412,6 @@ fun FoodHistoryScreen(
                                 item(key = "empty") { EmptyHistory() }
                             }
 
-                            // ---- Whose history is saved (always reachable, even when empty) ----
-                            item(key = "tracking") {
-                                StaggeredEntry(index = 8, animate = animate) {
-                                    TrackingCard(
-                                        customId = customId,
-                                        savedLoginId = savedLoginId,
-                                        onClick = {
-                                            haptic(HapticType.CLICK)
-                                            showIdDialog = true
-                                        }
-                                    )
-                                }
-                            }
                             item(key = "footer") {
                                 Text(
                                     "Saved on this device only. It is updated whenever you open Reserve Food.",
@@ -449,7 +452,12 @@ private fun StaggeredEntry(index: Int, animate: Boolean, content: @Composable ()
 // ---------------------------------------------------------------------------------------
 
 @Composable
-private fun ProfileCard(user: FoodHistoryUser?, stats: HistoryStats, modifier: Modifier = Modifier) {
+private fun ProfileCard(
+    user: FoodHistoryUser?,
+    stats: HistoryStats,
+    onEditId: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
     Card(
         modifier = modifier,
@@ -467,12 +475,37 @@ private fun ProfileCard(user: FoodHistoryUser?, stats: HistoryStats, modifier: M
                         style = MaterialTheme.typography.titleMedium,
                         color = onContainer
                     )
-                    user?.id?.let {
-                        Text(
-                            "ID $it",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = onContainer.copy(alpha = 0.75f)
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        user?.id?.let {
+                            Text(
+                                "ID $it",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = onContainer.copy(alpha = 0.75f)
+                            )
+                        }
+                        // Whose history is saved: opens the "Food history ID" dialog.
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(onContainer.copy(alpha = 0.14f))
+                                .clickable(
+                                    role = Role.Button,
+                                    onClickLabel = "Change food history ID",
+                                    onClick = onEditId
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = null,
+                                tint = onContainer,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
                 }
                 user?.credit?.let {
@@ -687,58 +720,8 @@ private fun BoughtTag() {
 }
 
 // ---------------------------------------------------------------------------------------
-// History tracking (moved here from the Settings long-press reset menu)
+// History ID dialog (opened from the profile card button)
 // ---------------------------------------------------------------------------------------
-
-@Composable
-private fun TrackingCard(
-    customId: String,
-    savedLoginId: String,
-    onClick: () -> Unit
-) {
-    Card(modifier = Modifier.fillMaxWidth(), elevation = CardDefaults.cardElevation(4.dp)) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onClick)
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Icon(Icons.Default.Badge, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Column(Modifier.weight(1f)) {
-                    Text("Food history ID", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        when {
-                            customId.isNotEmpty() -> "Saving history for ID $customId"
-                            savedLoginId.isNotEmpty() -> "Following the saved login (ID $savedLoginId)"
-                            else -> "No login is saved on this device"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Icon(
-                    Icons.Default.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
-            Text(
-                "Only this student's meals are saved, and only while they are the one logged in. " +
-                    "Leave it unset to follow the account whose login is remembered on this device.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp)
-            )
-        }
-    }
-}
 
 /**
  * Asks which student id the food history is saved for. Only that student's reservations are
@@ -747,6 +730,7 @@ private fun TrackingCard(
 @Composable
 private fun HistoryIdDialog(
     current: String,
+    savedLoginId: String,
     haptic: (HapticType) -> Unit,
     onSave: (String) -> Unit,
     onUseSavedLogin: () -> Unit,
@@ -767,6 +751,15 @@ private fun HistoryIdDialog(
                         "whose login is remembered on this device.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    when {
+                        current.isNotEmpty() -> "Saving history for ID $current."
+                        savedLoginId.isNotEmpty() -> "Following the saved login (ID $savedLoginId)."
+                        else -> "No login is saved on this device."
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
                 )
                 OutlinedTextField(
                     value = text,
@@ -827,7 +820,7 @@ private fun EmptyHistory() {
         Text(
             "Your reservations are saved here automatically when you open Reserve Food " +
                 "while your login is remembered on this device. To keep history for a " +
-                "different student, set their ID in the Food history ID card below.",
+                "different student, set their ID with the ID button at the top right.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
