@@ -1,4 +1,4 @@
-package ir.mums.stufood.ui.screens
+package ir.mums.stufood.ui.screens.settings
 
 import android.net.Uri
 import android.util.Log

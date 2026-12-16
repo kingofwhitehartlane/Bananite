@@ -1,4 +1,4 @@
-package ir.mums.stufood.ui.screens
+package ir.mums.stufood.ui.screens.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts

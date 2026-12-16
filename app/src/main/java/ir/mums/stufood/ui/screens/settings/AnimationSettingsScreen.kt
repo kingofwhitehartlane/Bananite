@@ -1,4 +1,4 @@
-package ir.mums.stufood.ui.screens
+package ir.mums.stufood.ui.screens.settings
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState

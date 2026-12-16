@@ -47,6 +47,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import ir.mums.stufood.ui.navigation.Screen
 import ir.mums.stufood.ui.screens.*
+import ir.mums.stufood.ui.screens.settings.*
 import ir.mums.stufood.ui.screens.reservation.ReservationHost
 import ir.mums.stufood.ui.theme.BananiteTheme
 import ir.mums.stufood.data.UpdateManager
