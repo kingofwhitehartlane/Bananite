@@ -9,17 +9,18 @@ import ir.mums.stufood.data.BackupKind
 import ir.mums.stufood.data.BackupManager
 import ir.mums.stufood.data.UserPrefs
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
@@ -37,10 +38,7 @@ class DataManagementViewModel(
     // RESET
     // -----------------------------------------------------------------------
 
-    fun resetToDefaults() {
-        viewModelScope.launch { prefs.resetToDefaults() }
-    }
-
+    fun resetToDefaults() { viewModelScope.launch { prefs.resetToDefaults() } }
     fun resetThemeSettings() { viewModelScope.launch { prefs.resetThemeSettings() } }
     fun resetNotificationSettings() { viewModelScope.launch { prefs.resetNotificationSettings() } }
     fun resetAnimationSettings() { viewModelScope.launch { prefs.resetAnimationSettings() } }
@@ -78,9 +76,12 @@ class DataManagementViewModel(
     /** What a backup file holds, waiting for the user to confirm applying it. */
     class PendingRestore(val json: JSONObject, val preview: BackupManager.Preview)
 
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    // A channel, not a SharedFlow: a message sent while the screen is being recreated
+    // (rotation) waits for the next collector instead of being dropped.
+    private val _messages = Channel<String>(Channel.BUFFERED)
+
     /** One-off results for the snackbar. */
-    val messages: SharedFlow<String> = _messages.asSharedFlow()
+    val messages: Flow<String> = _messages.receiveAsFlow()
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -88,31 +89,45 @@ class DataManagementViewModel(
     private val _pendingRestore = MutableStateFlow<PendingRestore?>(null)
     val pendingRestore: StateFlow<PendingRestore?> = _pendingRestore.asStateFlow()
 
-    private fun say(text: String) { _messages.tryEmit(text) }
+    private fun say(text: String) { _messages.trySend(text) }
+
+    /**
+     * Runs [block] with [busy] up. Returns false (and does nothing) when another backup or
+     * restore step is already running, so two quick taps can never overlap two operations
+     * or drop the busy flag while one of them is still working.
+     */
+    private fun runExclusive(block: suspend () -> Unit): Boolean {
+        if (!_busy.compareAndSet(false, true)) return false
+        viewModelScope.launch {
+            try {
+                block()
+            } finally {
+                _busy.value = false
+            }
+        }
+        return true
+    }
 
     /** Writes the chosen backup to [uri] (a file the user picked). */
     fun backup(kind: BackupKind, uri: Uri) {
-        viewModelScope.launch {
-            _busy.value = true
+        runExclusive {
             try {
                 val json = BackupManager.build(kind, prefs, history)
-                BackupManager.write(BananiteApp.instance, uri, json)
+                // Not cancellable: leaving the screen must not stop the write half way through the file.
+                withContext(NonCancellable) { BackupManager.write(BananiteApp.instance, uri, json) }
                 say("Backup saved")
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
                 Log.w(TAG, "Couldn't write the backup", t)
                 say("Couldn't save the backup")
-            } finally {
-                _busy.value = false
             }
         }
     }
 
     /** Reads the picked file and asks the screen to confirm before anything is changed. */
     fun prepareRestore(uri: Uri) {
-        viewModelScope.launch {
-            _busy.value = true
+        runExclusive {
             try {
                 val json = BackupManager.read(BananiteApp.instance, uri)
                 _pendingRestore.value = PendingRestore(json, BackupManager.preview(json))
@@ -123,8 +138,6 @@ class DataManagementViewModel(
             } catch (t: Throwable) {
                 Log.w(TAG, "Couldn't read the backup", t)
                 say("Couldn't read that file")
-            } finally {
-                _busy.value = false
             }
         }
     }
@@ -133,20 +146,18 @@ class DataManagementViewModel(
 
     fun confirmRestore() {
         val pending = _pendingRestore.value ?: return
-        _pendingRestore.value = null
-        viewModelScope.launch {
-            _busy.value = true
+        val started = runExclusive {
             try {
-                say(BackupManager.restore(pending.json, prefs, history))
+                // Not cancellable: leaving the screen mid-restore must not leave half the data applied.
+                say(withContext(NonCancellable) { BackupManager.restore(pending.json, prefs, history) })
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
                 Log.w(TAG, "Couldn't restore the backup", t)
                 say("The restore didn't finish. Some data may not have been applied.")
-            } finally {
-                _busy.value = false
             }
         }
+        if (started) _pendingRestore.value = null
     }
 
     private companion object {

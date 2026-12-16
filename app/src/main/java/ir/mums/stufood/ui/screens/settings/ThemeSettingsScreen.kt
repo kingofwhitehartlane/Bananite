@@ -42,7 +42,7 @@ fun ThemeSettingsScreen(
     val colorScheme by vm.colorScheme.collectAsState(initial = "dynamic")
     val hapticEnabled by vm.hapticFeedbackEnabled.collectAsState(initial = true)
     val haptic = rememberHapticFeedback(enabled = hapticEnabled)
-    val persianFont by vm.persianFont.collectAsState(initial = "ganjnameh")
+    val persianFont by vm.persianFont.collectAsState(initial = "sahel")
 
     Scaffold(
         topBar = {

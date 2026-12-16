@@ -541,8 +541,8 @@ private fun DailyRemindersSection(
 
         // One-day override from the night notification's "Remind me tomorrow" button.
         val onceKinds = listOfNotNull(
-            DailyReminderKind.DAY_BUY.takeIf { onceBuy > 0 },
-            DailyReminderKind.DAY_RESERVED.takeIf { onceReserved > 0 }
+            DailyReminderKind.DAY_BUY.takeIf { DailyReminders.isOverrideUpcoming(it, onceBuy) },
+            DailyReminderKind.DAY_RESERVED.takeIf { DailyReminders.isOverrideUpcoming(it, onceReserved) }
         )
         if (onceKinds.isNotEmpty()) {
             onceKinds.forEach { kind ->

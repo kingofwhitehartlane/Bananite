@@ -220,7 +220,7 @@ fun DataManagementScreen(
                     if (p.user) Text("• The saved login and food history ID are replaced.")
                     if (p.table) {
                         Text(
-                            "• ${p.meals} saved meals are merged in. Newer entries win and nothing is deleted."
+                            "• ${p.meals} saved ${if (p.meals == 1) "meal is" else "meals are"} merged in. Newer entries win and nothing is deleted."
                         )
                     }
                 }

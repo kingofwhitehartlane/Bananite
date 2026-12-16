@@ -2,8 +2,10 @@ package ir.mums.stufood.data
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import ir.mums.stufood.BuildConfig
 import ir.mums.stufood.data.history.FoodHistoryStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -43,6 +45,7 @@ enum class BackupKind(
 object BackupManager {
     const val FORMAT = 1
     private const val APP = "Bananite"
+    private const val TAG = "BackupManager"
     private const val MAX_BYTES = 32 * 1024 * 1024
 
     /** What a backup file holds, for the confirmation shown before it is applied. */
@@ -78,10 +81,20 @@ object BackupManager {
     }
 
     suspend fun write(context: Context, uri: Uri, json: JSONObject) = withContext(Dispatchers.IO) {
-        // "wt" truncates, so overwriting an existing file never leaves old bytes at the end.
+        // Serialise BEFORE opening the file: "wt" empties the target the moment it is opened, so
+        // a failure while building the text would otherwise destroy the backup being overwritten.
+        // Only small backups are pretty-printed; the table can be large.
+        val text = if (json.has("table")) json.toString() else json.toString(2)
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        // Never write a file that read() would refuse.
+        if (bytes.size > MAX_BYTES) throw IOException("The backup is bigger than ${MAX_BYTES / (1024 * 1024)} MB")
+
         val out = context.contentResolver.openOutputStream(uri, "wt")
             ?: throw IOException("Couldn't open the file for writing")
-        out.use { it.write(json.toString(2).toByteArray(Charsets.UTF_8)) }
+        out.use {
+            it.write(bytes)
+            it.flush()
+        }
     }
 
     /**
@@ -103,8 +116,10 @@ object BackupManager {
                 bytes.write(buffer, 0, n)
             }
         }
+        // Some editors save a UTF-8 byte-order mark, which the JSON parser would choke on.
+        val text = bytes.toString(Charsets.UTF_8.name()).removePrefix("\uFEFF")
         val json = try {
-            JSONObject(bytes.toString(Charsets.UTF_8.name()))
+            JSONObject(text)
         } catch (e: JSONException) {
             throw IllegalArgumentException("That isn't a Bananite backup file.", e)
         }
@@ -112,9 +127,9 @@ object BackupManager {
         require(json.optInt("format", 0) in 1..FORMAT) {
             "That backup was made by a newer version of Bananite. Update the app and try again."
         }
-        require(json.optJSONObject("settings") != null || json.optJSONObject("user") != null || json.optJSONObject("table") != null) {
-            "That backup file is empty."
-        }
+        require(
+            json.optJSONObject("settings") != null || json.optJSONObject("user") != null || json.optJSONObject("table") != null
+        ) { "That backup file is empty." }
         json
     }
 
@@ -127,21 +142,50 @@ object BackupManager {
         appVersion = json.optString("appVersion", "")
     )
 
-    /** Applies every section the file has (settings first, so the user section's history ID wins). */
+    /**
+     * Applies every section the file has (settings first, so the user section's history ID wins).
+     * Sections are independent: one that fails is reported, and the others are still applied.
+     */
     suspend fun restore(json: JSONObject, prefs: UserPrefs, history: FoodHistoryStore): String {
         val done = ArrayList<String>()
-        json.optJSONObject("settings")?.let {
-            prefs.importSettings(it)
-            done += "settings"
+        val failed = ArrayList<String>()
+
+        json.optJSONObject("settings")?.let { section ->
+            attempt("settings", failed) {
+                prefs.importSettings(section)
+                done += "settings"
+            }
         }
-        json.optJSONObject("user")?.let {
-            prefs.importUser(it)
-            done += "saved login & history ID"
+        json.optJSONObject("user")?.let { section ->
+            attempt("saved login & history ID", failed) {
+                prefs.importUser(section)
+                done += "saved login & history ID"
+            }
         }
-        json.optJSONObject("table")?.let {
-            val meals = history.importTable(it)
-            done += if (meals == 1) "1 meal" else "$meals meals"
+        json.optJSONObject("table")?.let { section ->
+            attempt("local table", failed) {
+                done += when (val meals = history.importTable(section)) {
+                    0 -> "no new meals"
+                    1 -> "1 meal"
+                    else -> "$meals meals"
+                }
+            }
         }
-        return if (done.isEmpty()) "Nothing to restore in that file" else "Restored: " + done.joinToString(", ")
+
+        val parts = ArrayList<String>()
+        if (done.isNotEmpty()) parts += "Restored: " + done.joinToString(", ")
+        if (failed.isNotEmpty()) parts += "Couldn't restore: " + failed.joinToString(", ")
+        return parts.joinToString(". ").ifEmpty { "Nothing to restore in that file" }
+    }
+
+    private suspend inline fun attempt(label: String, failed: MutableList<String>, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Log.w(TAG, "Restoring $label failed", t)
+            failed += label
+        }
     }
 }

@@ -30,6 +30,9 @@ import java.security.GeneralSecurityException
 // 1. Standard DataStore for NON-SENSITIVE UI/Animation settings
 private val Context.uiDataStore: DataStore<Preferences> by preferencesDataStore(name = "ui_prefs")
 
+private inline fun <reified T : Any> Preferences.safe(key: Preferences.Key<T>): T? =
+    (this[key] as Any?) as? T
+
 class UserPrefs(private val context: Context) {
 
     // 2. Encrypted SharedPreferences for SENSITIVE credentials
@@ -72,6 +75,18 @@ class UserPrefs(private val context: Context) {
     }
 
     companion object {
+
+        private val BACKUP_KEYS: Map<String, Preferences.Key<*>> by lazy {
+            listOf<Preferences.Key<*>>(
+                ANIMATION_TYPE, BOUNCINESS, CREDIT_TRANSITION, THEME_MODE, PURE_BLACK, COLOR_SCHEME,
+                WELCOME_NAME_ENABLED, DISABLE_ALL_ANIMATIONS, HAPTIC_ENABLED, AUTO_SEARCH_INTERVAL,
+                WHEEL_3D, AUTO_UPDATE, PERSIAN_FONT, RUN_IN_BACKGROUND, LIVE_NOTIFICATIONS,
+                FOOD_FOUND_SOUND, WEEK_REMINDER_ENABLED, WEEK_REMINDER_DAY, WEEK_REMINDER_HOUR,
+                WEEK_REMINDER_MINUTE, NIGHT_REMINDER_ENABLED, NIGHT_REMINDER_BUY, NIGHT_REMINDER_RESERVED,
+                DAY_REMINDER_ENABLED, DAY_REMINDER_BUY, DAY_REMINDER_RESERVED, EXCLUDE_WEEKEND
+            ).associateBy { it.name }
+        }
+
         private const val TAG = "UserPrefs"
         private const val SECURE_PREFS_FILE = "secure_user_prefs"
 
@@ -160,75 +175,74 @@ class UserPrefs(private val context: Context) {
     private val _rememberMe = MutableStateFlow(securePrefs.getBoolean(KEY_REMEMBER, true))
     val rememberMe: Flow<Boolean> = _rememberMe.asStateFlow()
 
-    val persianFont: Flow<String> = context.uiDataStore.data.map { it[PERSIAN_FONT] ?: "sahel" }
+    val persianFont: Flow<String> = context.uiDataStore.data.map { it.safe(PERSIAN_FONT) ?: DEFAULT_PERSIAN_FONT_ID }
 
     /** Student id the food history is saved for. Empty = follow the saved login. */
     val historyCustomUserId: Flow<String> =
-        context.uiDataStore.data.map { it[HISTORY_CUSTOM_USER_ID] ?: "" }
+        context.uiDataStore.data.map { it.safe(HISTORY_CUSTOM_USER_ID) ?: "" }
 
     // -----------------------------------------------------------------------
     // NON-SENSITIVE UI SETTINGS (Standard DataStore)
     // -----------------------------------------------------------------------
 
-    val animationType: Flow<String> = context.uiDataStore.data.map { it[ANIMATION_TYPE] ?: "smooth" }
-    val bounciness: Flow<String> = context.uiDataStore.data.map { it[BOUNCINESS] ?: "medium" }
-    val creditTransitionType: Flow<String> = context.uiDataStore.data.map { it[CREDIT_TRANSITION] ?: "fade" }
-    val themeMode: Flow<String> = context.uiDataStore.data.map { it[THEME_MODE] ?: "system" }
-    val pureBlack: Flow<Boolean> = context.uiDataStore.data.map { it[PURE_BLACK] ?: false }
-    val colorScheme: Flow<String> = context.uiDataStore.data.map { it[COLOR_SCHEME] ?: "dynamic" }
-    val welcomeNameEnabled: Flow<Boolean> = context.uiDataStore.data.map { it[WELCOME_NAME_ENABLED] ?: true }
-    val disableAllAnimations: Flow<Boolean> = context.uiDataStore.data.map { it[DISABLE_ALL_ANIMATIONS] ?: false }
-    val hapticFeedbackEnabled: Flow<Boolean> = context.uiDataStore.data.map { it[HAPTIC_ENABLED] ?: true }
-    val wheel3dEnabled: Flow<Boolean> = context.uiDataStore.data.map { it[WHEEL_3D] ?: true }
-    val autoUpdateEnabled: Flow<Boolean> = context.uiDataStore.data.map { it[AUTO_UPDATE] ?: true }
+    val animationType: Flow<String> = context.uiDataStore.data.map { it.safe(ANIMATION_TYPE) ?: "smooth" }
+    val bounciness: Flow<String> = context.uiDataStore.data.map { it.safe(BOUNCINESS) ?: "medium" }
+    val creditTransitionType: Flow<String> = context.uiDataStore.data.map { it.safe(CREDIT_TRANSITION) ?: "fade" }
+    val themeMode: Flow<String> = context.uiDataStore.data.map { it.safe(THEME_MODE) ?: "system" }
+    val pureBlack: Flow<Boolean> = context.uiDataStore.data.map { it.safe(PURE_BLACK) ?: false }
+    val colorScheme: Flow<String> = context.uiDataStore.data.map { it.safe(COLOR_SCHEME) ?: "dynamic" }
+    val welcomeNameEnabled: Flow<Boolean> = context.uiDataStore.data.map { it.safe(WELCOME_NAME_ENABLED) ?: true }
+    val disableAllAnimations: Flow<Boolean> = context.uiDataStore.data.map { it.safe(DISABLE_ALL_ANIMATIONS) ?: false }
+    val hapticFeedbackEnabled: Flow<Boolean> = context.uiDataStore.data.map { it.safe(HAPTIC_ENABLED) ?: true }
+    val wheel3dEnabled: Flow<Boolean> = context.uiDataStore.data.map { it.safe(WHEEL_3D) ?: true }
+    val autoUpdateEnabled: Flow<Boolean> = context.uiDataStore.data.map { it.safe(AUTO_UPDATE) ?: true }
 
     /** Keep auto-search alive with the screen off / app in the background (foreground service). */
-    val runInBackground: Flow<Boolean> = context.uiDataStore.data.map { it[RUN_IN_BACKGROUND] ?: false }
+    val runInBackground: Flow<Boolean> = context.uiDataStore.data.map { it.safe(RUN_IN_BACKGROUND) ?: false }
 
     /** Live status notification (Android 16 Live Updates: lock screen, status chip, Now Bar, Super Island). */
-    val liveNotifications: Flow<Boolean> = context.uiDataStore.data.map { it[LIVE_NOTIFICATIONS] ?: false }
+    val liveNotifications: Flow<Boolean> = context.uiDataStore.data.map { it.safe(LIVE_NOTIFICATIONS) ?: false }
 
     /** Play the phone's notification sound when a new food shows up (default ON, like before). */
-    val foodFoundSound: Flow<Boolean> = context.uiDataStore.data.map { it[FOOD_FOUND_SOUND] ?: true }
+    val foodFoundSound: Flow<Boolean> = context.uiDataStore.data.map { it.safe(FOOD_FOUND_SOUND) ?: true }
 
     /** Weekly "reserve the whole week" reminder (default ON). */
-    val weekReminderEnabled: Flow<Boolean> = context.uiDataStore.data.map { it[WEEK_REMINDER_ENABLED] ?: true }
+    val weekReminderEnabled: Flow<Boolean> = context.uiDataStore.data.map { it.safe(WEEK_REMINDER_ENABLED) ?: true }
     /** Day of the week, counted from Saturday (0) to Friday (6), same order as the Persian week. */
     val weekReminderDay: Flow<Int> =
-        context.uiDataStore.data.map { it[WEEK_REMINDER_DAY] ?: DEFAULT_WEEK_REMINDER_DAY }
+        context.uiDataStore.data.map { it.safe(WEEK_REMINDER_DAY) ?: DEFAULT_WEEK_REMINDER_DAY }
     val weekReminderHour: Flow<Int> =
-        context.uiDataStore.data.map { it[WEEK_REMINDER_HOUR] ?: DEFAULT_WEEK_REMINDER_HOUR }
+        context.uiDataStore.data.map { it.safe(WEEK_REMINDER_HOUR) ?: DEFAULT_WEEK_REMINDER_HOUR }
     val weekReminderMinute: Flow<Int> =
-        context.uiDataStore.data.map { it[WEEK_REMINDER_MINUTE] ?: DEFAULT_WEEK_REMINDER_MINUTE }
+        context.uiDataStore.data.map { it.safe(WEEK_REMINDER_MINUTE) ?: DEFAULT_WEEK_REMINDER_MINUTE }
     /** The user tapped "Skip next week": the next scheduled reminder is swallowed once. */
-    val weekReminderSkipNext: Flow<Boolean> = context.uiDataStore.data.map { it[WEEK_REMINDER_SKIP_NEXT] ?: false }
+    val weekReminderSkipNext: Flow<Boolean> = context.uiDataStore.data.map { it.safe(WEEK_REMINDER_SKIP_NEXT) ?: false }
     /** Weekly reminders are muted until this epoch ms. 0 = not muted. */
     val weekReminderMutedUntil: Flow<Long> =
-        context.uiDataStore.data.map { it[WEEK_REMINDER_MUTED_UNTIL] ?: 0L }
+        context.uiDataStore.data.map { it.safe(WEEK_REMINDER_MUTED_UNTIL) ?: 0L }
 
-    /** The first-time "set up background auto-search" popup was answered (or dismissed for good). */
     // ---- Daily reminders ----
-    val nightReminderEnabled: Flow<Boolean> = context.uiDataStore.data.map { it[NIGHT_REMINDER_ENABLED] ?: true }
-    val nightReminderBuy: Flow<Boolean> = context.uiDataStore.data.map { it[NIGHT_REMINDER_BUY] ?: true }
-    val nightReminderReserved: Flow<Boolean> = context.uiDataStore.data.map { it[NIGHT_REMINDER_RESERVED] ?: true }
-    val dayReminderEnabled: Flow<Boolean> = context.uiDataStore.data.map { it[DAY_REMINDER_ENABLED] ?: false }
-    val dayReminderBuy: Flow<Boolean> = context.uiDataStore.data.map { it[DAY_REMINDER_BUY] ?: true }
-    val dayReminderReserved: Flow<Boolean> = context.uiDataStore.data.map { it[DAY_REMINDER_RESERVED] ?: true }
-    val excludeWeekend: Flow<Boolean> = context.uiDataStore.data.map { it[EXCLUDE_WEEKEND] ?: true }
+    val nightReminderEnabled: Flow<Boolean> = context.uiDataStore.data.map { it.safe(NIGHT_REMINDER_ENABLED) ?: true }
+    val nightReminderBuy: Flow<Boolean> = context.uiDataStore.data.map { it.safe(NIGHT_REMINDER_BUY) ?: true }
+    val nightReminderReserved: Flow<Boolean> = context.uiDataStore.data.map { it.safe(NIGHT_REMINDER_RESERVED) ?: true }
+    val dayReminderEnabled: Flow<Boolean> = context.uiDataStore.data.map { it.safe(DAY_REMINDER_ENABLED) ?: false }
+    val dayReminderBuy: Flow<Boolean> = context.uiDataStore.data.map { it.safe(DAY_REMINDER_BUY) ?: true }
+    val dayReminderReserved: Flow<Boolean> = context.uiDataStore.data.map { it.safe(DAY_REMINDER_RESERVED) ?: true }
+    val excludeWeekend: Flow<Boolean> = context.uiDataStore.data.map { it.safe(EXCLUDE_WEEKEND) ?: true }
 
     /** Epoch day the kind is muted until (exclusive); 0 = not muted. */
     fun dailyMutedUntil(kind: DailyReminderKind): Flow<Long> =
-        context.uiDataStore.data.map { it[muteKey(kind)] ?: 0L }
+        context.uiDataStore.data.map { it.safe(muteKey(kind)) ?: 0L }
 
     /** Epoch day of a pending one-day "remind me tomorrow" override; 0 = none. */
     fun dailyRemindOnce(kind: DailyReminderKind): Flow<Long> =
-        context.uiDataStore.data.map { it[remindOnceKey(kind)] ?: 0L }
+        context.uiDataStore.data.map { it.safe(remindOnceKey(kind)) ?: 0L }
 
-    val setupPromptDone: Flow<Boolean> = context.uiDataStore.data.map { it[SETUP_PROMPT_DONE] ?: false }
+    val setupPromptDone: Flow<Boolean> = context.uiDataStore.data.map { it.safe(SETUP_PROMPT_DONE) ?: false }
 
     /** Buy Food auto-search interval (ms). Only the interval is saved — never the toggles. */
     val autoSearchIntervalMs: Flow<Long> =
-        context.uiDataStore.data.map { it[AUTO_SEARCH_INTERVAL] ?: DEFAULT_AUTO_SEARCH_INTERVAL_MS }
+        context.uiDataStore.data.map { it.safe(AUTO_SEARCH_INTERVAL) ?: DEFAULT_AUTO_SEARCH_INTERVAL_MS }
 
     // -----------------------------------------------------------------------
     // SAVE METHODS
@@ -494,25 +508,25 @@ class UserPrefs(private val context: Context) {
     suspend fun importSettings(json: JSONObject): Int {
         var applied = 0
         context.uiDataStore.edit { p ->
-            p.asMap().keys
-                .filter { it.name != HISTORY_CUSTOM_USER_ID.name }
-                .forEach { p.remove(it) }
+            // Only remove keys that are actually settings
+            p.keys.removeAll { it.name in BACKUP_KEYS }
+            
             val names = json.keys()
             while (names.hasNext()) {
                 val name = names.next()
-                if (name == HISTORY_CUSTOM_USER_ID.name) continue
+                val key = BACKUP_KEYS[name] ?: continue // Skip unknown/transient keys
                 val e = json.optJSONObject(name) ?: continue
                 try {
                     when (e.optString("t")) {
-                        "s" -> p[stringPreferencesKey(name)] = e.getString("v")
-                        "b" -> p[booleanPreferencesKey(name)] = e.getBoolean("v")
-                        "i" -> p[intPreferencesKey(name)] = e.getInt("v")
-                        "l" -> p[longPreferencesKey(name)] = e.getLong("v")
-                        "f" -> p[floatPreferencesKey(name)] = e.getDouble("v").toFloat()
-                        "d" -> p[doublePreferencesKey(name)] = e.getDouble("v")
-                        "ss" -> {
+                        "s" -> (key as? Preferences.Key<String>)?.let { p[it] = e.getString("v") }
+                        "b" -> (key as? Preferences.Key<Boolean>)?.let { p[it] = e.getBoolean("v") }
+                        "i" -> (key as? Preferences.Key<Int>)?.let { p[it] = e.getInt("v") }
+                        "l" -> (key as? Preferences.Key<Long>)?.let { p[it] = e.getLong("v") }
+                        "f" -> (key as? Preferences.Key<Float>)?.let { p[it] = e.getDouble("v").toFloat() }
+                        "d" -> (key as? Preferences.Key<Double>)?.let { p[it] = e.getDouble("v") }
+                        "ss" -> (key as? Preferences.Key<Set<String>>)?.let {
                             val a = e.getJSONArray("v")
-                            p[stringSetPreferencesKey(name)] = (0 until a.length()).map { a.getString(it) }.toSet()
+                            p[it] = (0 until a.length()).map { i -> a.getString(i) }.toSet()
                         }
                         else -> continue
                     }

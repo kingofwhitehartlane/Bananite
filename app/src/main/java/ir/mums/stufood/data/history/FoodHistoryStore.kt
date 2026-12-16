@@ -112,6 +112,14 @@ class FoodHistoryStore(
             // A brand new install has not seen a single menu yet: don't claim "nothing reserved".
             if (!hasHistory) return@withContext ReminderDayStatus.NoData
 
+            val lastSync = db.rawQuery(
+                "SELECT MAX(updated_at) FROM ${HistoryTables.USERS} WHERE user_id = ? COLLATE NOCASE",
+                arrayOf(userId)
+            ).use { if (it.moveToFirst()) it.getLong(0) else 0L }
+            if (System.currentTimeMillis() - lastSync > 7L * 24 * 60 * 60 * 1000) {
+                return@withContext ReminderDayStatus.NoData
+            }
+
             val key = JalaliCalendar.gregorianToJalali(date.year, date.monthValue, date.dayOfMonth).format()
             var rows = 0
             val reserved = ArrayList<ReservedMeal>()
@@ -126,7 +134,7 @@ class FoodHistoryStore(
                         reserved += ReservedMeal(
                             mealName = c.getString(0).orEmpty(),
                             foodName = c.getString(1).orEmpty(),
-                            selfName = c.getStringOrNull("self_name")
+                            selfName = if (c.isNull(2)) null else c.getString(2)
                         )
                     }
                 }
@@ -289,9 +297,12 @@ class FoodHistoryStore(
         try {
             mergeRows(db, HistoryTables.USERS, userColumns, listOf("user_id"), "updated_at", json.optJSONArray("users"))
             meals = mergeRows(
-                db, HistoryTables.FOODS, foodColumns, listOf("user_id", "meal_key", "date"),
-                "seen_at", json.optJSONArray("foods")
-            )
+                db, HistoryTables.FOODS, foodColumns, listOf("user_id", "meal_key", "date"), "seen_at",
+                json.optJSONArray("foods")
+            ) { v ->
+                !isNotReservedLabel(v.getAsString("food_name").orEmpty()) &&
+                    DATE_KEY.matches(v.getAsString("date").orEmpty())
+            }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -300,13 +311,16 @@ class FoodHistoryStore(
         meals
     }.await()
 
+    private val DATE_KEY = Regex("""\d{4}/\d{2}/\d{2}""")
+
     private fun mergeRows(
         db: SQLiteDatabase,
         table: String,
         columns: Set<String>,
         keyColumns: List<String>,
         stampColumn: String,
-        rows: JSONArray?
+        rows: JSONArray?,
+        accept: (ContentValues) -> Boolean = { true }
     ): Int {
         if (rows == null) return 0
         var changed = 0
@@ -324,7 +338,9 @@ class FoodHistoryStore(
                     else -> Unit
                 }
             }
+            values.getAsString("user_id")?.let { values.put("user_id", normalizeId(it)) }
             if (keyColumns.any { values.getAsString(it).isNullOrEmpty() }) continue
+            if (!accept(values)) continue
 
             val where = keyColumns.joinToString(" AND ") { "$it = ?" }
             val args = keyColumns.map { values.getAsString(it) }.toTypedArray()
@@ -333,9 +349,9 @@ class FoodHistoryStore(
             val incoming = values.getAsLong(stampColumn) ?: 0L
             if (stored != null && stored >= incoming) continue
 
-            // insertWithOnConflict reports a row that breaks a constraint as -1 instead of
-            // throwing, so one bad row cannot abort the whole restore.
-            if (db.insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_REPLACE) != -1L) changed++
+            val ok = if (stored != null) db.update(table, values, where, args) > 0
+            else db.insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_IGNORE) != -1L
+            if (ok) changed++
         }
         return changed
     }
