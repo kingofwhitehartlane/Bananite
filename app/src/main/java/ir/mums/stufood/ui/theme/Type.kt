@@ -69,18 +69,18 @@ data class PersianFontOption(
 )
 
 val PersianFontOptions: List<PersianFontOption> = listOf(
-    PersianFontOption("ganjnameh", "Ganjnameh (Default)", GanjnamehFamily, sizeScale = 0.95f),
+    PersianFontOption("sahel", "Sahel (Default)", SahelFamily, sizeScale = 1.05f),
+    PersianFontOption("ganjnameh", "Ganjnameh", GanjnamehFamily, sizeScale = 0.95f),
     PersianFontOption("vazirmatn", "Vazirmatn", VazirFamily),
-    PersianFontOption("sahel", "Sahel", SahelFamily, sizeScale = 1.05f),
     PersianFontOption("parastoo", "Parastoo", ParastooFamily, sizeScale = 1.3f),
     PersianFontOption("gandom", "Gandom", GandomFamily),
     PersianFontOption("samim", "Samim", SamimFamily),
 )
 
-const val DEFAULT_PERSIAN_FONT_ID = "ganjnameh"
+const val DEFAULT_PERSIAN_FONT_ID = "sahel"
 
 fun persianFontFor(id: String): FontFamily =
-    PersianFontOptions.firstOrNull { it.id == id }?.family ?: GanjnamehFamily
+    PersianFontOptions.firstOrNull { it.id == id }?.family ?: SahelFamily
 
 fun persianFontScaleFor(id: String): Float =
     PersianFontOptions.firstOrNull { it.id == id }?.sizeScale ?: 1f

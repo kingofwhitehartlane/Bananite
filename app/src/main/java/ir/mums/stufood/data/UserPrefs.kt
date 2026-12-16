@@ -156,7 +156,7 @@ class UserPrefs(private val context: Context) {
     private val _rememberMe = MutableStateFlow(securePrefs.getBoolean(KEY_REMEMBER, true))
     val rememberMe: Flow<Boolean> = _rememberMe.asStateFlow()
 
-    val persianFont: Flow<String> = context.uiDataStore.data.map { it[PERSIAN_FONT] ?: "ganjnameh" }
+    val persianFont: Flow<String> = context.uiDataStore.data.map { it[PERSIAN_FONT] ?: "sahel" }
 
     /** Student id the food history is saved for. Empty = follow the saved login. */
     val historyCustomUserId: Flow<String> =

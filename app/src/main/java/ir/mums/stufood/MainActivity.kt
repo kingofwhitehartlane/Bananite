@@ -87,7 +87,7 @@ private fun App() {
     val themeMode by prefs.themeMode.collectAsState(initial = "system")
     val pureBlack by prefs.pureBlack.collectAsState(initial = false)
     val colorSchemeType by prefs.colorScheme.collectAsState(initial = "dynamic")
-    val persianFont by prefs.persianFont.collectAsState(initial = "ganjnameh")
+    val persianFont by prefs.persianFont.collectAsState(initial = "sahel")
     
     val loggedIn = BananiteApp.instance.repository.isLoggedIn()
     // rememberSaveable: `remember` is wiped when the activity is recreated (rotation).
