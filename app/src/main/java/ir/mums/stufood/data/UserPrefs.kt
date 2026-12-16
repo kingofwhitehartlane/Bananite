@@ -113,6 +113,27 @@ class UserPrefs(private val context: Context) {
         const val DEFAULT_WEEK_REMINDER_DAY = 4
         const val DEFAULT_WEEK_REMINDER_HOUR = 20
         const val DEFAULT_WEEK_REMINDER_MINUTE = 0
+
+        // Notifications -> Daily reminders. The night-before reminder defaults ON, the
+        // on-the-day reminder defaults OFF; the per-type switches default ON inside them.
+        private val NIGHT_REMINDER_ENABLED = booleanPreferencesKey("night_reminder_enabled")
+        private val NIGHT_REMINDER_BUY = booleanPreferencesKey("night_reminder_buy")
+        private val NIGHT_REMINDER_RESERVED = booleanPreferencesKey("night_reminder_reserved")
+        private val DAY_REMINDER_ENABLED = booleanPreferencesKey("day_reminder_enabled")
+        private val DAY_REMINDER_BUY = booleanPreferencesKey("day_reminder_buy")
+        private val DAY_REMINDER_RESERVED = booleanPreferencesKey("day_reminder_reserved")
+        private val EXCLUDE_WEEKEND = booleanPreferencesKey("daily_reminder_exclude_weekend")
+
+        /** "Muted until" per reminder kind: an epoch day (exclusive). Absent = not muted. */
+        private fun muteKey(kind: DailyReminderKind) = longPreferencesKey("daily_mute_until_${kind.id}")
+
+        /** Everything the daily reminders store, for the reset buttons. */
+        private val DAILY_REMINDER_KEYS: List<Preferences.Key<*>> by lazy {
+            listOf<Preferences.Key<*>>(
+                NIGHT_REMINDER_ENABLED, NIGHT_REMINDER_BUY, NIGHT_REMINDER_RESERVED,
+                DAY_REMINDER_ENABLED, DAY_REMINDER_BUY, DAY_REMINDER_RESERVED, EXCLUDE_WEEKEND
+            ) + DailyReminderKind.entries.map { muteKey(it) }
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -175,6 +196,19 @@ class UserPrefs(private val context: Context) {
         context.uiDataStore.data.map { it[WEEK_REMINDER_MUTED_UNTIL] ?: 0L }
 
     /** The first-time "set up background auto-search" popup was answered (or dismissed for good). */
+    // ---- Daily reminders ----
+    val nightReminderEnabled: Flow<Boolean> = context.uiDataStore.data.map { it[NIGHT_REMINDER_ENABLED] ?: true }
+    val nightReminderBuy: Flow<Boolean> = context.uiDataStore.data.map { it[NIGHT_REMINDER_BUY] ?: true }
+    val nightReminderReserved: Flow<Boolean> = context.uiDataStore.data.map { it[NIGHT_REMINDER_RESERVED] ?: true }
+    val dayReminderEnabled: Flow<Boolean> = context.uiDataStore.data.map { it[DAY_REMINDER_ENABLED] ?: false }
+    val dayReminderBuy: Flow<Boolean> = context.uiDataStore.data.map { it[DAY_REMINDER_BUY] ?: true }
+    val dayReminderReserved: Flow<Boolean> = context.uiDataStore.data.map { it[DAY_REMINDER_RESERVED] ?: true }
+    val excludeWeekend: Flow<Boolean> = context.uiDataStore.data.map { it[EXCLUDE_WEEKEND] ?: true }
+
+    /** Epoch day the kind is muted until (exclusive); 0 = not muted. */
+    fun dailyMutedUntil(kind: DailyReminderKind): Flow<Long> =
+        context.uiDataStore.data.map { it[muteKey(kind)] ?: 0L }
+
     val setupPromptDone: Flow<Boolean> = context.uiDataStore.data.map { it[SETUP_PROMPT_DONE] ?: false }
 
     /** Buy Food auto-search interval (ms). Only the interval is saved — never the toggles. */
@@ -261,6 +295,40 @@ class UserPrefs(private val context: Context) {
             }
         }
     }
+    // ---- Daily reminders ----
+    suspend fun saveNightReminderEnabled(enabled: Boolean) {
+        context.uiDataStore.edit { p ->
+            p[NIGHT_REMINDER_ENABLED] = enabled
+            if (!enabled) DailyReminderKind.NIGHT.forEach { p.remove(muteKey(it)) } // fresh start when re-enabled
+        }
+    }
+    suspend fun saveNightReminderBuy(on: Boolean) { context.uiDataStore.edit { it[NIGHT_REMINDER_BUY] = on } }
+    suspend fun saveNightReminderReserved(on: Boolean) { context.uiDataStore.edit { it[NIGHT_REMINDER_RESERVED] = on } }
+    suspend fun saveDayReminderEnabled(enabled: Boolean) {
+        context.uiDataStore.edit { p ->
+            p[DAY_REMINDER_ENABLED] = enabled
+            if (!enabled) DailyReminderKind.DAY.forEach { p.remove(muteKey(it)) }
+        }
+    }
+    suspend fun saveDayReminderBuy(on: Boolean) { context.uiDataStore.edit { it[DAY_REMINDER_BUY] = on } }
+    suspend fun saveDayReminderReserved(on: Boolean) { context.uiDataStore.edit { it[DAY_REMINDER_RESERVED] = on } }
+    suspend fun saveExcludeWeekend(on: Boolean) { context.uiDataStore.edit { it[EXCLUDE_WEEKEND] = on } }
+
+    /**
+     * Sets "muted until" for [kinds] in one atomic edit (the settings screen and the
+     * notification buttons both write here, which is what keeps them in sync).
+     * [epochDay] <= 0 clears the mute. With [onlyExtend] an existing longer mute is kept.
+     */
+    suspend fun saveDailyMutedUntil(kinds: Collection<DailyReminderKind>, epochDay: Long, onlyExtend: Boolean = false) {
+        context.uiDataStore.edit { p ->
+            for (kind in kinds) {
+                val key = muteKey(kind)
+                val value = if (onlyExtend) maxOf(p[key] ?: 0L, epochDay) else epochDay
+                if (value > 0) p[key] = value else p.remove(key)
+            }
+        }
+    }
+
     // -----------------------------------------------------------------------
     // RESET TO DEFAULTS (Preserves credentials, clears UI prefs)
     // -----------------------------------------------------------------------
@@ -289,6 +357,7 @@ class UserPrefs(private val context: Context) {
             prefs.remove(WEEK_REMINDER_MINUTE)
             prefs.remove(WEEK_REMINDER_SKIP_NEXT)
             prefs.remove(WEEK_REMINDER_MUTED_UNTIL)
+            DAILY_REMINDER_KEYS.forEach { prefs.remove(it) }
             // Intentionally NOT removing HAPTIC_ENABLED so the master switch remains accessible
         }
     }
@@ -314,7 +383,7 @@ class UserPrefs(private val context: Context) {
         }
     }
 
-    /** Notifications sub-menu: background run, live notifications, setup prompt, food-found sound, weekly reminder. */
+    /** Notifications sub-menu: background run, live notifications, setup prompt, food-found sound, weekly reminder, daily reminders. */
     suspend fun resetNotificationSettings() {
         context.uiDataStore.edit { prefs ->
             prefs.remove(RUN_IN_BACKGROUND)
@@ -327,6 +396,7 @@ class UserPrefs(private val context: Context) {
             prefs.remove(WEEK_REMINDER_MINUTE)
             prefs.remove(WEEK_REMINDER_SKIP_NEXT)
             prefs.remove(WEEK_REMINDER_MUTED_UNTIL)
+            DAILY_REMINDER_KEYS.forEach { prefs.remove(it) }
         }
     }
 
@@ -349,5 +419,3 @@ class UserPrefs(private val context: Context) {
         }
     }
 }
-
-

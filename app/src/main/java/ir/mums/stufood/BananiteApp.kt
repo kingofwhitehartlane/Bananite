@@ -5,6 +5,7 @@ import ir.mums.stufood.data.InMemoryCookieJar
 import ir.mums.stufood.data.StufoodRepository
 import ir.mums.stufood.data.UserPrefs
 import ir.mums.stufood.data.history.FoodHistoryStore
+import ir.mums.stufood.service.DailyReminders
 import ir.mums.stufood.service.WeeklyReminder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,28 @@ class BananiteApp : Application() {
                     WeeklyReminder.apply(this@BananiteApp, enabled as Boolean, day as Int, hour as Int, minute as Int)
                 }
         }
+
+        // Same for the night-before / on-the-day food reminders: one alarm per slot, armed only
+        // while a reminder that uses the slot is switched on.
+        DailyReminders.ensureChannels(this)
+        appScope.launch {
+            val p = userPrefs
+            combine(
+                listOf(
+                    p.nightReminderEnabled, p.nightReminderBuy, p.nightReminderReserved,
+                    p.dayReminderEnabled, p.dayReminderBuy, p.dayReminderReserved
+                )
+            ) { it.toList() }
+                .distinctUntilChanged()
+                .collect { v ->
+                    DailyReminders.apply(
+                        this@BananiteApp,
+                        night = v[0] && (v[1] || v[2]),
+                        morning = v[3] && v[4],
+                        noon = v[3] && v[5]
+                    )
+                }
+        }
     }
 
     companion object {
@@ -55,5 +78,3 @@ class BananiteApp : Application() {
             private set
     }
 }
-
-

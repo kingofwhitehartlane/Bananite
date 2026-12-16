@@ -3,7 +3,9 @@ package ir.mums.stufood.ui.screens
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.mums.stufood.BananiteApp
+import ir.mums.stufood.data.DailyReminderKind
 import ir.mums.stufood.data.UserPrefs
+import ir.mums.stufood.service.DailyReminders
 import ir.mums.stufood.service.LiveSupport
 import ir.mums.stufood.service.WeeklyReminder
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,6 +41,28 @@ class NotificationSettingsViewModel(
     val weekReminderMutedUntil: StateFlow<Long> =
         prefs.weekReminderMutedUntil.stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
+    // ---- Daily reminders (night before / on the day) ----
+    val nightReminderEnabled: StateFlow<Boolean> =
+        prefs.nightReminderEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val nightReminderBuy: StateFlow<Boolean> =
+        prefs.nightReminderBuy.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val nightReminderReserved: StateFlow<Boolean> =
+        prefs.nightReminderReserved.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val dayReminderEnabled: StateFlow<Boolean> =
+        prefs.dayReminderEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val dayReminderBuy: StateFlow<Boolean> =
+        prefs.dayReminderBuy.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val dayReminderReserved: StateFlow<Boolean> =
+        prefs.dayReminderReserved.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val excludeWeekend: StateFlow<Boolean> =
+        prefs.excludeWeekend.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    /** "Muted until" (epoch day) per kind. Notification buttons write the same values. */
+    val dailyMutedUntil: Map<DailyReminderKind, StateFlow<Long>> =
+        DailyReminderKind.entries.associateWith { kind ->
+            prefs.dailyMutedUntil(kind).stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+        }
+
     val hapticFeedbackEnabled: StateFlow<Boolean> =
         prefs.hapticFeedbackEnabled.stateIn(viewModelScope, SharingStarted.Lazily, true)
 
@@ -67,6 +91,30 @@ class NotificationSettingsViewModel(
 
             // The new mute model replaces the old one-shot skip flag.
             prefs.saveWeekReminderSkipNext(false)
+        }
+    }
+
+    // The alarms are re-armed by BananiteApp, which watches the switches.
+    fun setNightReminderEnabled(on: Boolean) { viewModelScope.launch { prefs.saveNightReminderEnabled(on) } }
+    fun setNightReminderBuy(on: Boolean) { viewModelScope.launch { prefs.saveNightReminderBuy(on) } }
+    fun setNightReminderReserved(on: Boolean) { viewModelScope.launch { prefs.saveNightReminderReserved(on) } }
+    fun setDayReminderEnabled(on: Boolean) { viewModelScope.launch { prefs.saveDayReminderEnabled(on) } }
+    fun setDayReminderBuy(on: Boolean) { viewModelScope.launch { prefs.saveDayReminderBuy(on) } }
+    fun setDayReminderReserved(on: Boolean) { viewModelScope.launch { prefs.saveDayReminderReserved(on) } }
+    fun setExcludeWeekend(on: Boolean) { viewModelScope.launch { prefs.saveExcludeWeekend(on) } }
+
+    /**
+     * Manual mute for a whole group (both night kinds, or both day kinds).
+     * [amount] 0 = unmute. Days go up to 6, weeks up to 5 (the dropdown only offers those).
+     */
+    fun setDailyMute(kinds: List<DailyReminderKind>, amount: Int, weeks: Boolean) {
+        viewModelScope.launch {
+            val days = if (weeks) amount.coerceIn(0, 5) * 7 else amount.coerceIn(0, 6)
+            val now = DailyReminders.now()
+            // Each kind starts from its own next pending firing, so "1 day" really is one firing.
+            kinds.forEach { k ->
+                prefs.saveDailyMutedUntil(listOf(k), DailyReminders.muteUntilEpochDay(k, days, now))
+            }
         }
     }
 }

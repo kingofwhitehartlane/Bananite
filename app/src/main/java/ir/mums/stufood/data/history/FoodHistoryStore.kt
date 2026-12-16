@@ -10,6 +10,7 @@ import ir.mums.stufood.data.UserPrefs
 import ir.mums.stufood.util.FoodMatcher
 import ir.mums.stufood.util.JalaliCalendar
 import ir.mums.stufood.util.normalizePersianDigits
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +89,57 @@ class FoodHistoryStore(
 
     private fun sessionUserNow(): String? =
         sessionUser?.takeIf { it.second == currentEpoch() }?.first?.takeIf { it.isNotEmpty() }
+
+    // ------------------------------------------------------------------ reminders
+
+    /**
+     * What the reminders need to know about [date]: reserved (with the meals), not reserved
+     * (no row at all), or nothing worth a reminder. Reads the tracked student's rows only.
+     * Never throws; any trouble reads as [ReminderDayStatus.NoData] so a reminder never lies.
+     */
+    suspend fun reminderStatus(date: LocalDate): ReminderDayStatus = withContext(Dispatchers.IO) {
+        try {
+            val userId = trackedUserId.first()
+            if (userId.isEmpty()) return@withContext ReminderDayStatus.NoData
+            val db = helper.readableDatabase
+            val hasHistory = db.rawQuery(
+                "SELECT 1 FROM ${HistoryTables.FOODS} WHERE user_id = ? COLLATE NOCASE LIMIT 1",
+                arrayOf(userId)
+            ).use { it.moveToFirst() }
+            // A brand new install has not seen a single menu yet: don't claim "nothing reserved".
+            if (!hasHistory) return@withContext ReminderDayStatus.NoData
+
+            val key = JalaliCalendar.gregorianToJalali(date.year, date.monthValue, date.dayOfMonth).format()
+            var rows = 0
+            val reserved = ArrayList<ReservedMeal>()
+            db.query(
+                HistoryTables.FOODS, arrayOf("meal_name", "food_name", "self_name", "state"),
+                "user_id = ? COLLATE NOCASE AND date = ?", arrayOf(userId, key),
+                null, null, "meal_id ASC"
+            ).use { c ->
+                while (c.moveToNext()) {
+                    rows++
+                    if (FoodState.fromStored(c.getString(3)) == FoodState.RESERVED) {
+                        reserved += ReservedMeal(
+                            mealName = c.getString(0).orEmpty(),
+                            foodName = c.getString(1).orEmpty(),
+                            selfName = c.getStringOrNull("self_name")
+                        )
+                    }
+                }
+            }
+            when {
+                reserved.isNotEmpty() -> ReminderDayStatus.Reserved(reserved)
+                rows == 0 -> ReminderDayStatus.NotReserved
+                else -> ReminderDayStatus.NothingPending
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Log.w(TAG, "Couldn't read the day status for the reminders", t)
+            ReminderDayStatus.NoData
+        }
+    }
 
     // ------------------------------------------------------------------ writing
 
