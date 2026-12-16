@@ -278,3 +278,4 @@ internal fun NewReservationContent(
         }
     }
 }
+}

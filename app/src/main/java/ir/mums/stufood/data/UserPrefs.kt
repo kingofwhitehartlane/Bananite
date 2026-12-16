@@ -26,6 +26,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.security.GeneralSecurityException
+import ir.mums.stufood.ui.theme.DEFAULT_PERSIAN_FONT_ID
 
 // 1. Standard DataStore for NON-SENSITIVE UI/Animation settings
 private val Context.uiDataStore: DataStore<Preferences> by preferencesDataStore(name = "ui_prefs")
@@ -509,7 +510,7 @@ class UserPrefs(private val context: Context) {
         var applied = 0
         context.uiDataStore.edit { p ->
             // Only remove keys that are actually settings
-            p.keys.removeAll { it.name in BACKUP_KEYS }
+            BACKUP_KEYS.values.forEach { p.remove(it) }
             
             val names = json.keys()
             while (names.hasNext()) {
