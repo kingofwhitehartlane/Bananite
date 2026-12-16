@@ -63,6 +63,16 @@ class NotificationSettingsViewModel(
             prefs.dailyMutedUntil(kind).stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
         }
 
+    /** Pending one-day "remind me tomorrow" overrides (epoch day), per kind. 0 = none. */
+    val dailyRemindOnce: Map<DailyReminderKind, StateFlow<Long>> =
+        DailyReminderKind.entries.associateWith { kind ->
+            prefs.dailyRemindOnce(kind).stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+        }
+
+    fun cancelDailyRemindOnce(kinds: List<DailyReminderKind>) {
+        viewModelScope.launch { kinds.forEach { prefs.saveDailyRemindOnce(it, 0) } }
+    }
+
     val hapticFeedbackEnabled: StateFlow<Boolean> =
         prefs.hapticFeedbackEnabled.stateIn(viewModelScope, SharingStarted.Lazily, true)
 

@@ -134,12 +134,16 @@ class UserPrefs(private val context: Context) {
         /** "Muted until" per reminder kind: an epoch day (exclusive). Absent = not muted. */
         private fun muteKey(kind: DailyReminderKind) = longPreferencesKey("daily_mute_until_${kind.id}")
 
+        /** One-day "Remind me tomorrow" override per kind: the epoch day it applies to. Absent = none. */
+        private fun remindOnceKey(kind: DailyReminderKind) = longPreferencesKey("daily_remind_once_${kind.id}")
+
         /** Everything the daily reminders store, for the reset buttons. */
         private val DAILY_REMINDER_KEYS: List<Preferences.Key<*>> by lazy {
             listOf<Preferences.Key<*>>(
                 NIGHT_REMINDER_ENABLED, NIGHT_REMINDER_BUY, NIGHT_REMINDER_RESERVED,
                 DAY_REMINDER_ENABLED, DAY_REMINDER_BUY, DAY_REMINDER_RESERVED, EXCLUDE_WEEKEND
-            ) + DailyReminderKind.entries.map { muteKey(it) }
+            ) + DailyReminderKind.entries.map { muteKey(it) } +
+                DailyReminderKind.entries.map { remindOnceKey(it) }
         }
     }
 
@@ -215,6 +219,10 @@ class UserPrefs(private val context: Context) {
     /** Epoch day the kind is muted until (exclusive); 0 = not muted. */
     fun dailyMutedUntil(kind: DailyReminderKind): Flow<Long> =
         context.uiDataStore.data.map { it[muteKey(kind)] ?: 0L }
+
+    /** Epoch day of a pending one-day "remind me tomorrow" override; 0 = none. */
+    fun dailyRemindOnce(kind: DailyReminderKind): Flow<Long> =
+        context.uiDataStore.data.map { it[remindOnceKey(kind)] ?: 0L }
 
     val setupPromptDone: Flow<Boolean> = context.uiDataStore.data.map { it[SETUP_PROMPT_DONE] ?: false }
 
@@ -315,10 +323,21 @@ class UserPrefs(private val context: Context) {
         context.uiDataStore.edit { p ->
             p[DAY_REMINDER_ENABLED] = enabled
             if (!enabled) DailyReminderKind.DAY.forEach { p.remove(muteKey(it)) }
+            else DailyReminderKind.DAY.forEach { p.remove(remindOnceKey(it)) }
         }
     }
-    suspend fun saveDayReminderBuy(on: Boolean) { context.uiDataStore.edit { it[DAY_REMINDER_BUY] = on } }
-    suspend fun saveDayReminderReserved(on: Boolean) { context.uiDataStore.edit { it[DAY_REMINDER_RESERVED] = on } }
+    suspend fun saveDayReminderBuy(on: Boolean) {
+        context.uiDataStore.edit { p ->
+            p[DAY_REMINDER_BUY] = on
+            if (on) p.remove(remindOnceKey(DailyReminderKind.DAY_BUY))
+        }
+    }
+    suspend fun saveDayReminderReserved(on: Boolean) {
+        context.uiDataStore.edit { p ->
+            p[DAY_REMINDER_RESERVED] = on
+            if (on) p.remove(remindOnceKey(DailyReminderKind.DAY_RESERVED))
+        }
+    }
     suspend fun saveExcludeWeekend(on: Boolean) { context.uiDataStore.edit { it[EXCLUDE_WEEKEND] = on } }
 
     /**
@@ -333,6 +352,13 @@ class UserPrefs(private val context: Context) {
                 val value = if (onlyExtend) maxOf(p[key] ?: 0L, epochDay) else epochDay
                 if (value > 0) p[key] = value else p.remove(key)
             }
+        }
+    }
+
+    /** [epochDay] <= 0 clears the override. */
+    suspend fun saveDailyRemindOnce(kind: DailyReminderKind, epochDay: Long) {
+        context.uiDataStore.edit { p ->
+            if (epochDay > 0) p[remindOnceKey(kind)] = epochDay else p.remove(remindOnceKey(kind))
         }
     }
 

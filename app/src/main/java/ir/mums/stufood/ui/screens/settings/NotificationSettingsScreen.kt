@@ -460,7 +460,8 @@ private fun DailyRemindersSection(
     val dayBuy by vm.dayReminderBuy.collectAsState()
     val dayReserved by vm.dayReminderReserved.collectAsState()
     val weekend by vm.excludeWeekend.collectAsState()
-
+    val onceBuy by vm.dailyRemindOnce.getValue(DailyReminderKind.DAY_BUY).collectAsState()
+    val onceReserved by vm.dailyRemindOnce.getValue(DailyReminderKind.DAY_RESERVED).collectAsState()
     val nightMutes = DailyReminderKind.NIGHT.associateWith { vm.dailyMutedUntil.getValue(it).collectAsState().value }
     val dayMutes = DailyReminderKind.DAY.associateWith { vm.dailyMutedUntil.getValue(it).collectAsState().value }
 
@@ -537,6 +538,22 @@ private fun DailyRemindersSection(
                 if (on) setup.run(background = false, live = false)
             }
         )
+
+        // One-day override from the night notification's "Remind me tomorrow" button.
+        val onceKinds = listOfNotNull(
+            DailyReminderKind.DAY_BUY.takeIf { onceBuy > 0 },
+            DailyReminderKind.DAY_RESERVED.takeIf { onceReserved > 0 }
+        )
+        if (onceKinds.isNotEmpty()) {
+            onceKinds.forEach { kind ->
+                InfoLine(remindOnceNote(kind, if (kind.buy) onceBuy else onceReserved))
+            }
+            TextButton(
+                onClick = { haptic(HapticType.TICK); vm.cancelDailyRemindOnce(onceKinds) },
+                modifier = Modifier.padding(start = 48.dp, bottom = 8.dp)
+            ) { Text("Cancel") }
+        }
+
         if (dayOn) {
             if (!setup.notificationsGranted) {
                 StatusLine("Notification permission is off, so the reminder can't show.", "Allow") {
@@ -645,4 +662,13 @@ private fun MuteBlock(
             modifier = Modifier.padding(start = 48.dp, bottom = 8.dp)
         ) { Text("Unmute now") }
     }
+}
+
+/** "This setting is ignored for 1 day: the buy-food reminder will fire tomorrow at 08:00." */
+private fun remindOnceNote(kind: DailyReminderKind, epochDay: Long): String {
+    val today = DailyReminders.now().toLocalDate().toEpochDay()
+    val whenLabel = if (epochDay <= today) "today" else "tomorrow"
+    val what = if (kind.buy) "buy-food" else "go-to-self"
+    val time = String.format(Locale.US, "%02d:%02d", kind.fireTime.hour, kind.fireTime.minute)
+    return "This setting is ignored for 1 day: the $what reminder will fire $whenLabel at $time."
 }

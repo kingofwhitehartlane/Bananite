@@ -49,6 +49,9 @@ object DailyReminders {
     const val EXTRA_KIND = "kind"
     const val EXTRA_FIRE_DATE = "fire_epoch_day"
 
+    const val ACTION_REMIND_ONCE = "ir.mums.stufood.action.DAILY_REMINDER_REMIND_ONCE"
+    private const val REQ_REMIND_BASE = 4340  // + DailyReminderKind.ordinal
+
     private const val NOTIF_ID_BASE = 4300   // + DailyReminderKind.ordinal
     private const val REQ_ALARM_BASE = 4310  // + ReminderSlot.ordinal
     private const val REQ_OPEN_BASE = 4320   // + DailyReminderKind.ordinal
@@ -105,15 +108,33 @@ object DailyReminders {
         return t.toInstant().toEpochMilli()
     }
 
-    /** Reads the saved switches and (re)arms or cancels the three alarms. */
+    /** Reads the saved switches (and one-day overrides) and (re)arms or cancels the three alarms. */
     suspend fun reschedule(ctx: Context) {
         val p = BananiteApp.instance.userPrefs
         val night = p.nightReminderEnabled.first() && (p.nightReminderBuy.first() || p.nightReminderReserved.first())
         val dayOn = p.dayReminderEnabled.first()
-        apply(ctx, night = night, morning = dayOn && p.dayReminderBuy.first(), noon = dayOn && p.dayReminderReserved.first())
+        val now = now()
+        val nowMs = now.toInstant().toEpochMilli()
+        // A "Remind me tomorrow" override arms its slot even while the setting is off.
+        suspend fun onceAhead(kind: DailyReminderKind): Boolean {
+            val d = p.dailyRemindOnce(kind).first()
+            if (d <= 0) return false
+            if (d < now.toLocalDate().toEpochDay()) {   // stale (its day passed): drop it
+                p.saveDailyRemindOnce(kind, 0)
+                return false
+            }
+            val fireMs = LocalDate.ofEpochDay(d).atTime(kind.fireTime).atZone(TEHRAN).toInstant().toEpochMilli()
+            return fireMs > nowMs
+        }
+        apply(
+            ctx,
+            night = night,
+            morning = (dayOn && p.dayReminderBuy.first()) || onceAhead(DailyReminderKind.DAY_BUY),
+            noon = (dayOn && p.dayReminderReserved.first()) || onceAhead(DailyReminderKind.DAY_RESERVED)
+        )
     }
 
-    fun apply(ctx: Context, night: Boolean, morning: Boolean, noon: Boolean) {
+    private fun apply(ctx: Context, night: Boolean, morning: Boolean, noon: Boolean) {
         arm(ctx, ReminderSlot.NIGHT, night)
         arm(ctx, ReminderSlot.MORNING, morning)
         arm(ctx, ReminderSlot.NOON, noon)
@@ -142,10 +163,12 @@ object DailyReminders {
         val p = BananiteApp.instance.userPrefs
         val fireDate = Instant.ofEpochMilli(triggerMillis).atZone(TEHRAN).toLocalDate()
         clearExpiredMutes(p, fireDate)
-
-        suspend fun wanted(kind: DailyReminderKind, on: Boolean): DailyReminderKind? =
-            kind.takeIf { on && !isMuted(p.dailyMutedUntil(kind).first(), fireDate) }
-
+        clearExpiredOverrides(p, fireDate)
+        // A one-day override wins over the off switch AND any mute, for exactly this fire date.
+        suspend fun once(kind: DailyReminderKind): Boolean =
+            p.dailyRemindOnce(kind).first() == fireDate.toEpochDay()
+        suspend fun wanted(kind: DailyReminderKind, on: Boolean, remindOnce: Boolean = false): DailyReminderKind? =
+            kind.takeIf { (on || remindOnce) && (remindOnce || !isMuted(p.dailyMutedUntil(kind).first(), fireDate)) }
         when (slot) {
             ReminderSlot.NIGHT -> if (p.nightReminderEnabled.first()) {
                 deliver(
@@ -154,27 +177,54 @@ object DailyReminders {
                     reserved = wanted(DailyReminderKind.NIGHT_RESERVED, p.nightReminderReserved.first())
                 )
             }
-            ReminderSlot.MORNING -> if (p.dayReminderEnabled.first()) {
-                deliver(ctx, p, fireDate, fireDate, wanted(DailyReminderKind.DAY_BUY, p.dayReminderBuy.first()), null)
+            ReminderSlot.MORNING -> {
+                val o = once(DailyReminderKind.DAY_BUY)
+                if (p.dayReminderEnabled.first() || o) {
+                    deliver(ctx, p, fireDate, fireDate,
+                        buy = wanted(DailyReminderKind.DAY_BUY, p.dayReminderBuy.first(), o),
+                        reserved = null, bypassWeekend = o)
+                }
+                if (o) p.saveDailyRemindOnce(DailyReminderKind.DAY_BUY, 0)   // one-shot: consumed
             }
-            ReminderSlot.NOON -> if (p.dayReminderEnabled.first()) {
-                deliver(ctx, p, fireDate, fireDate, null, wanted(DailyReminderKind.DAY_RESERVED, p.dayReminderReserved.first()))
+            ReminderSlot.NOON -> {
+                val o = once(DailyReminderKind.DAY_RESERVED)
+                if (p.dayReminderEnabled.first() || o) {
+                    deliver(ctx, p, fireDate, fireDate, buy = null,
+                        reserved = wanted(DailyReminderKind.DAY_RESERVED, p.dayReminderReserved.first(), o))
+                }
+                if (o) p.saveDailyRemindOnce(DailyReminderKind.DAY_RESERVED, 0)
             }
         }
     }
 
     private suspend fun deliver(
         ctx: Context, p: UserPrefs, fireDate: LocalDate, target: LocalDate,
-        buy: DailyReminderKind?, reserved: DailyReminderKind?
+        buy: DailyReminderKind?, reserved: DailyReminderKind?, bypassWeekend: Boolean = false
     ) {
         if (buy == null && reserved == null) return
         when (val status = BananiteApp.instance.foodHistory.reminderStatus(target)) {
-            is ReminderDayStatus.Reserved -> if (reserved != null) show(ctx, reserved, fireDate, target, status.meals)
+            is ReminderDayStatus.Reserved -> if (reserved != null)
+                show(ctx, reserved, fireDate, target, status.meals, remindInstead = dailyTwinOff(p, reserved))
             ReminderDayStatus.NotReserved -> if (buy != null) {
-                val skipped = p.excludeWeekend.first() && target.dayOfWeek in WEEKEND
-                if (!skipped) show(ctx, buy, fireDate, target, emptyList())
+                val skipped = !bypassWeekend && p.excludeWeekend.first() && target.dayOfWeek in WEEKEND
+                if (!skipped) show(ctx, buy, fireDate, target, emptyList(), remindInstead = dailyTwinOff(p, buy))
             }
             ReminderDayStatus.NothingPending, ReminderDayStatus.NoData -> Unit
+        }
+    }
+
+    /** True when the on-the-day twin of a night kind won't fire tomorrow because its setting is off. */
+    private suspend fun dailyTwinOff(p: UserPrefs, kind: DailyReminderKind): Boolean {
+        val twin = kind.dailyTwin ?: return false   // day kinds keep the mute button
+        val perType = if (twin.buy) p.dayReminderBuy.first() else p.dayReminderReserved.first()
+        return !(p.dayReminderEnabled.first() && perType)
+    }
+
+    /** Drops overrides whose day has already passed (the firing slot consumes its own). */
+    private suspend fun clearExpiredOverrides(p: UserPrefs, fireDate: LocalDate) {
+        for (kind in DailyReminderKind.entries) {
+            val d = p.dailyRemindOnce(kind).first()
+            if (d in 1 until fireDate.toEpochDay()) p.saveDailyRemindOnce(kind, 0)
         }
     }
 
@@ -199,14 +249,29 @@ object DailyReminders {
     suspend fun handleMute(ctx: Context, kind: DailyReminderKind, fireDate: LocalDate) {
         val p = BananiteApp.instance.userPrefs
         val kinds = listOfNotNull(kind, kind.dailyTwin)
-        // Fire dates before (fireDate + 2) are muted: that covers fireDate + 1, "tomorrow".
         p.saveDailyMutedUntil(kinds, fireDate.toEpochDay() + 2, onlyExtend = true)
+        kinds.forEach { p.saveDailyRemindOnce(it, 0) }   // an explicit "don't" cancels a pending "remind"
+        ctx.getSystemService(NotificationManager::class.java).cancel(NOTIF_ID_BASE + kind.ordinal)
+    }
+
+    /**
+    * "Remind me tomorrow" on a night notification whose daily twin is switched off:
+    * fires that twin once on [fireDate] (tomorrow), ignoring the off setting for that day.
+    * The receiver re-arms the alarms afterwards, so the slot's alarm is set even though
+    * the setting is off.
+    */
+    suspend fun handleRemindOnce(ctx: Context, kind: DailyReminderKind, fireDate: LocalDate) {
+        val twin = kind.dailyTwin ?: return
+        BananiteApp.instance.userPrefs.saveDailyRemindOnce(twin, fireDate.toEpochDay())
         ctx.getSystemService(NotificationManager::class.java).cancel(NOTIF_ID_BASE + kind.ordinal)
     }
 
     // ------------------------------------------------------------------ notifications
 
-    private fun show(ctx: Context, kind: DailyReminderKind, fireDate: LocalDate, target: LocalDate, meals: List<ReservedMeal>) {
+    private fun show(
+        ctx: Context, kind: DailyReminderKind, fireDate: LocalDate, target: LocalDate,
+        meals: List<ReservedMeal>, remindInstead: Boolean = false
+    ) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (!nm.areNotificationsEnabled()) return
         ensureChannels(ctx)
@@ -238,6 +303,15 @@ object DailyReminders {
                 .putExtra(EXTRA_FIRE_DATE, fireDate.toEpochDay()),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        // Night notification whose daily twin is off: offer a one-day override instead of a mute.
+        // EXTRA_FIRE_DATE carries the *target* day — the day the daily twin would fire.
+        val remindOnce = if (remindInstead) PendingIntent.getBroadcast(
+            ctx, REQ_REMIND_BASE + kind.ordinal,
+            Intent(ctx, DailyReminderReceiver::class.java).setAction(ACTION_REMIND_ONCE)
+                .putExtra(EXTRA_KIND, kind.id)
+                .putExtra(EXTRA_FIRE_DATE, target.toEpochDay()),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        ) else null
         val n = NotificationCompat.Builder(ctx, if (kind.night) CH_NIGHT else CH_DAY)
             .setSmallIcon(if (kind.buy) R.drawable.ic_stat_cart else R.drawable.ic_stat_check)
             .setContentTitle(title)
@@ -247,7 +321,11 @@ object DailyReminders {
             .setAutoCancel(true)
             .setContentIntent(open)
             .addAction(0, "Open app", open)
-            .addAction(0, "Don't remind tomorrow", mute)
+            .addAction(
+                0,
+                if (remindInstead) "Remind me tomorrow" else "Don't remind tomorrow",
+                remindOnce ?: mute
+            )
             .build()
         nm.notify(NOTIF_ID_BASE + kind.ordinal, n)
     }

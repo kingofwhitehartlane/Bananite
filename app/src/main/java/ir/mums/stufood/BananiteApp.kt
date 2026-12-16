@@ -7,6 +7,7 @@ import ir.mums.stufood.data.UserPrefs
 import ir.mums.stufood.data.history.FoodHistoryStore
 import ir.mums.stufood.service.DailyReminders
 import ir.mums.stufood.service.WeeklyReminder
+import ir.mums.stufood.data.DailyReminderKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,26 +51,22 @@ class BananiteApp : Application() {
                 }
         }
 
-        // Same for the night-before / on-the-day food reminders: one alarm per slot, armed only
-        // while a reminder that uses the slot is switched on.
+        // Same for the night-before / on-the-day food reminders: one alarm per slot, armed while
+        // a reminder that uses the slot is switched on OR a one-day "remind me tomorrow" override
+        // is pending for it.
         DailyReminders.ensureChannels(this)
         appScope.launch {
             val p = userPrefs
             combine(
                 listOf(
                     p.nightReminderEnabled, p.nightReminderBuy, p.nightReminderReserved,
-                    p.dayReminderEnabled, p.dayReminderBuy, p.dayReminderReserved
-                )
-            ) { it.toList() }
+                    p.dayReminderEnabled, p.dayReminderBuy, p.dayReminderReserved,
+                    p.dailyRemindOnce(DailyReminderKind.DAY_BUY),
+                    p.dailyRemindOnce(DailyReminderKind.DAY_RESERVED)
+                ) { it.toList() }
+            )
                 .distinctUntilChanged()
-                .collect { v ->
-                    DailyReminders.apply(
-                        this@BananiteApp,
-                        night = v[0] && (v[1] || v[2]),
-                        morning = v[3] && v[4],
-                        noon = v[3] && v[5]
-                    )
-                }
+                .collect { DailyReminders.reschedule(this@BananiteApp) }
         }
     }
 

@@ -38,6 +38,13 @@ class DailyReminderReceiver : BroadcastReceiver() {
                             DailyReminders.handleMute(app, kind, LocalDate.ofEpochDay(day))
                         }
                     }
+                    DailyReminders.ACTION_REMIND_ONCE -> {
+                        val kind = DailyReminderKind.fromId(intent.getStringExtra(DailyReminders.EXTRA_KIND))
+                        val day = intent.getLongExtra(DailyReminders.EXTRA_FIRE_DATE, Long.MIN_VALUE)
+                        if (kind != null && day != Long.MIN_VALUE) {
+                            DailyReminders.handleRemindOnce(app, kind, LocalDate.ofEpochDay(day))
+                        }
+                    }
                     // BOOT_COMPLETED / MY_PACKAGE_REPLACED: just re-arm below.
                 }
                 DailyReminders.reschedule(app)
