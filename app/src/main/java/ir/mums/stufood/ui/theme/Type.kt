@@ -71,6 +71,7 @@ data class PersianFontOption(
 val PersianFontOptions: List<PersianFontOption> = listOf(
     PersianFontOption("ganjnameh", "Ganjnameh (Default)", GanjnamehFamily, sizeScale = 0.95f),
     PersianFontOption("vazirmatn", "Vazirmatn", VazirFamily),
+    PersianFontOption("sahel", "Sahel", SahelFamily, sizeScale = 1.05f),
     PersianFontOption("parastoo", "Parastoo", ParastooFamily, sizeScale = 1.3f),
     PersianFontOption("gandom", "Gandom", GandomFamily),
     PersianFontOption("samim", "Samim", SamimFamily),
