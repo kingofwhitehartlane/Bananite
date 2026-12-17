@@ -24,7 +24,8 @@ import java.time.temporal.TemporalAdjusters
  * schedules the following week. "Skip next week" sets a flag that makes the receiver swallow
  * exactly one firing, so the next visible reminder is two weeks after the last one.
  *
- * Uses an inexact-while-idle alarm: no special permission, may be a few minutes late in Doze.
+ * Uses an exact-while-idle alarm (see [ExactAlarms]) so it fires on time. If exact alarms are
+ * not allowed it falls back to an inexact one, which may be minutes late in Doze.
  */
 object WeeklyReminder {
 
@@ -81,7 +82,7 @@ object WeeklyReminder {
             return
         }
         // Same PendingIntent -> this replaces any alarm set earlier.
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTriggerMillis(day, hour, minute), pi)
+        ExactAlarms.set(ctx, nextTriggerMillis(day, hour, minute), pi)
     }
 
     fun show(ctx: Context) {

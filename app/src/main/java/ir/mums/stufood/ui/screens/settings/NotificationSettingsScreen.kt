@@ -30,6 +30,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -259,62 +262,61 @@ fun NotificationSettingsScreen(
                         if (on) setup.run(background = false, live = false) // asks for the permission if missing
                     }
                 )
-                if (weekEnabled) {
-                    if (!setup.notificationsGranted) {
-                        StatusLine("Notification permission is off, so the reminder can't show.", "Allow") {
-                            setup.run(background = false, live = false)
-                        }
+                if (weekEnabled && !setup.notificationsGranted) {
+                    StatusLine("Notification permission is off, so the reminder can't show.", "Allow") {
+                        setup.run(background = false, live = false)
                     }
-                    Divider()
-                    ValueRow(
-                        icon = Icons.Default.Schedule,
-                        title = "Remind me on",
-                        value = JalaliCalendar.weekdayNames[weekDay.coerceIn(0, 6)] +
-                            String.format(Locale.US, " · %02d:%02d", weekHour, weekMinute),
-                        onClick = { haptic(HapticType.CLICK); showWeekPicker = true }
-                    )
-                    Divider()
+                }
+                Divider()
+                ValueRow(
+                    enabled = weekEnabled,
+                    icon = Icons.Default.Schedule,
+                    title = "Remind me on",
+                    value = JalaliCalendar.weekdayNames[weekDay.coerceIn(0, 6)] +
+                        String.format(Locale.US, " · %02d:%02d", weekHour, weekMinute),
+                    onClick = { haptic(HapticType.CLICK); showWeekPicker = true }
+                )
+                Divider()
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        DropdownField(
-                            label = "Mute reminders",
-                            options = listOf(
-                                "No mute" to "none",
-                                "Mute for 1 week" to "1",
-                                "Mute for 2 weeks" to "2",
-                                "Mute for 3 weeks" to "3",
-                                "Mute for 4 weeks" to "4",
-                                "Mute for 5 weeks" to "5"
-                            ),
-                            selectedValue = if (reminderMuted) "Muted" else "none",
-                            enabled = weekEnabled,
-                            onSelected = { value ->
-                                if (value == "none") {
-                                    vm.setWeekReminderMutedWeeks(0)
-                                } else {
-                                    value.toIntOrNull()?.let { vm.setWeekReminderMutedWeeks(it) }
-                                }
-                            },
-                            haptic = haptic
-                        )
-                    }
-
-                    if (reminderMuted && reenableAt > 0 && daysLeftLabel != null) {
-                        InfoLine("Auto-reopens on ${reminderDateLabel(reenableAt)} · $daysLeftLabel.")
-
-                        TextButton(
-                            onClick = {
-                                haptic(HapticType.CLICK)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    DropdownField(
+                        label = "Mute reminders",
+                        options = listOf(
+                            "No mute" to "none",
+                            "Mute for 1 week" to "1",
+                            "Mute for 2 weeks" to "2",
+                            "Mute for 3 weeks" to "3",
+                            "Mute for 4 weeks" to "4",
+                            "Mute for 5 weeks" to "5"
+                        ),
+                        selectedValue = if (reminderMuted) "Muted" else "none",
+                        enabled = weekEnabled,
+                        onSelected = { value ->
+                            if (value == "none") {
                                 vm.setWeekReminderMutedWeeks(0)
-                            },
-                            modifier = Modifier.padding(start = 48.dp, bottom = 8.dp)
-                        ) {
-                            Text("Unmute now")
-                        }
+                            } else {
+                                value.toIntOrNull()?.let { vm.setWeekReminderMutedWeeks(it) }
+                            }
+                        },
+                        haptic = haptic
+                    )
+                }
+
+                if (reminderMuted && reenableAt > 0 && daysLeftLabel != null) {
+                    InfoLine("Auto-reopens on ${reminderDateLabel(reenableAt)} · $daysLeftLabel.")
+
+                    TextButton(
+                        onClick = {
+                            haptic(HapticType.CLICK)
+                            vm.setWeekReminderMutedWeeks(0)
+                        },
+                        modifier = Modifier.padding(start = 48.dp, bottom = 8.dp)
+                    ) {
+                        Text("Unmute now")
                     }
                 }
             }
@@ -342,12 +344,13 @@ fun NotificationSettingsScreen(
 }
 
 @Composable
-private fun ValueRow(icon: ImageVector, title: String, value: String, onClick: () -> Unit) {
+private fun ValueRow(icon: ImageVector, title: String, value: String, onClick: () -> Unit, enabled: Boolean = true) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(16.dp),
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(16.dp)
+            .alpha(if (enabled) 1f else 0.45f), // greyed out
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -490,36 +493,37 @@ private fun DailyRemindersSection(
                 if (on) setup.run(background = false, live = false)
             }
         )
-        if (nightOn) {
-            if (!setup.notificationsGranted) {
-                StatusLine("Notification permission is off, so the reminder can't show.", "Allow") {
-                    setup.run(background = false, live = false)
-                }
+        if (nightOn && !setup.notificationsGranted) {
+            StatusLine("Notification permission is off, so the reminder can't show.", "Allow") {
+                setup.run(background = false, live = false)
             }
-            Divider()
-            ToggleRow(
-                icon = Icons.Default.Restaurant,
-                title = "When food is reserved",
-                subtitle = "Shows what you reserved and reminds you to go to the self.",
-                checked = nightReserved,
-                onCheckedChange = { haptic(HapticType.TICK); vm.setNightReminderReserved(it) }
-            )
-            Divider()
-            ToggleRow(
-                icon = Icons.Default.ShoppingCart,
-                title = "When food is not reserved",
-                subtitle = "Reminds you to buy food for tomorrow.",
-                checked = nightBuy,
-                onCheckedChange = { haptic(HapticType.TICK); vm.setNightReminderBuy(it) }
-            )
-            Divider()
-            MuteBlock(
-                kinds = DailyReminderKind.NIGHT,
-                mutedUntil = nightMutes,
-                onMute = { amount, weeks -> vm.setDailyMute(DailyReminderKind.NIGHT, amount, weeks) },
-                haptic = haptic
-            )
         }
+        Divider()
+        ToggleRow(
+            icon = Icons.Default.Restaurant,
+            title = "When food is reserved",
+            subtitle = "Shows what you reserved and reminds you to go to the self.",
+            enabled = nightOn,
+            checked = nightReserved,
+            onCheckedChange = { haptic(HapticType.TICK); vm.setNightReminderReserved(it) }
+        )
+        Divider()
+        ToggleRow(
+            icon = Icons.Default.ShoppingCart,
+            title = "When food is not reserved",
+            subtitle = "Reminds you to buy food for tomorrow.",
+            enabled = nightOn,
+            checked = nightBuy,
+            onCheckedChange = { haptic(HapticType.TICK); vm.setNightReminderBuy(it) }
+        )
+        Divider()
+        MuteBlock(
+            enabled = nightOn,
+            kinds = DailyReminderKind.NIGHT,
+            mutedUntil = nightMutes,
+            onMute = { amount, weeks -> vm.setDailyMute(DailyReminderKind.NIGHT, amount, weeks) },
+            haptic = haptic
+        )
     }
 
     // ---- On the day ----
@@ -555,36 +559,37 @@ private fun DailyRemindersSection(
             ) { Text("Cancel") }
         }
 
-        if (dayOn) {
-            if (!setup.notificationsGranted) {
-                StatusLine("Notification permission is off, so the reminder can't show.", "Allow") {
-                    setup.run(background = false, live = false)
-                }
+        if (dayOn && !setup.notificationsGranted) {
+            StatusLine("Notification permission is off, so the reminder can't show.", "Allow") {
+                setup.run(background = false, live = false)
             }
-            Divider()
-            ToggleRow(
-                icon = Icons.Default.Restaurant,
-                title = "When food is reserved",
-                subtitle = "At noon: what you reserved today and a reminder to go to the self.",
-                checked = dayReserved,
-                onCheckedChange = { haptic(HapticType.TICK); vm.setDayReminderReserved(it) }
-            )
-            Divider()
-            ToggleRow(
-                icon = Icons.Default.ShoppingCart,
-                title = "When food is not reserved",
-                subtitle = "In the morning: reminds you to buy food for today.",
-                checked = dayBuy,
-                onCheckedChange = { haptic(HapticType.TICK); vm.setDayReminderBuy(it) }
-            )
-            Divider()
-            MuteBlock(
-                kinds = DailyReminderKind.DAY,
-                mutedUntil = dayMutes,
-                onMute = { amount, weeks -> vm.setDailyMute(DailyReminderKind.DAY, amount, weeks) },
-                haptic = haptic
-            )
         }
+        Divider()
+        ToggleRow(
+            icon = Icons.Default.Restaurant,
+            title = "When food is reserved",
+            subtitle = "At noon: what you reserved today and a reminder to go to the self.",
+            enabled = dayOn,
+            checked = dayReserved,
+            onCheckedChange = { haptic(HapticType.TICK); vm.setDayReminderReserved(it) }
+        )
+        Divider()
+        ToggleRow(
+            icon = Icons.Default.ShoppingCart,
+            title = "When food is not reserved",
+            subtitle = "In the morning: reminds you to buy food for today.",
+            enabled = dayOn,
+            checked = dayBuy,
+            onCheckedChange = { haptic(HapticType.TICK); vm.setDayReminderBuy(it) }
+        )
+        Divider()
+        MuteBlock(
+            enabled = dayOn,
+            kinds = DailyReminderKind.DAY,
+            mutedUntil = dayMutes,
+            onMute = { amount, weeks -> vm.setDailyMute(DailyReminderKind.DAY, amount, weeks) },
+            haptic = haptic
+        )
     }
 
     // ---- Reserve ahead (2 days before an unreserved day) ----
@@ -612,20 +617,19 @@ private fun DailyRemindersSection(
     }
 
     // ---- Shared: weekends ----
-    if (nightOn || dayOn || aheadOn) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-        ) {
-            ToggleRow(
-                icon = Icons.Default.EventBusy,
-                title = "Exclude weekends",
-                subtitle = "Thursday and Friday never get a \"buy food\" or \"reserve ahead\" reminder. Reserved meals are still reminded.",
-                checked = weekend,
-                onCheckedChange = { haptic(HapticType.TICK); vm.setExcludeWeekend(it) }
-            )
-        }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        ToggleRow(
+            icon = Icons.Default.EventBusy,
+            title = "Exclude weekends",
+            subtitle = "Thursday and Friday never get a \"buy food\" or \"reserve ahead\" reminder. Reserved meals are still reminded.",
+            enabled = nightOn || dayOn || aheadOn,
+            checked = weekend,
+            onCheckedChange = { haptic(HapticType.TICK); vm.setExcludeWeekend(it) }
+        )
     }
 }
 
@@ -633,8 +637,10 @@ private fun DailyRemindersSection(
  * Manual mute for one group of reminders: pick Days (1-6) or Weeks (1-5), see the days left.
  * The values are the same ones the notification buttons write, so the two stay in sync.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MuteBlock(
+    enabled: Boolean,
     kinds: List<DailyReminderKind>,
     mutedUntil: Map<DailyReminderKind, Long>,
     onMute: (amount: Int, weeks: Boolean) -> Unit,
@@ -657,19 +663,34 @@ private fun MuteBlock(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        DropdownField(
-            label = "Mute in",
-            options = listOf("Days" to "days", "Weeks" to "weeks"),
-            selectedValue = if (weeks) "weeks" else "days",
-            enabled = true,
-            onSelected = { weeks = it == "weeks" },
-            haptic = haptic
+        // Days | Weeks switch, same style as the Fade | Morph selector in Animations.
+        Text(
+            "Mute in",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        val unitOptions = listOf("Days" to false, "Weeks" to true)
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            unitOptions.forEachIndexed { index, (label, isWeeks) ->
+                SegmentedButton(
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = unitOptions.size),
+                    onClick = {
+                        if (enabled && weeks != isWeeks) {
+                            haptic(HapticType.TICK)
+                            weeks = isWeeks
+                        }
+                    },
+                    selected = weeks == isWeeks,
+                    enabled = enabled,
+                    label = { Text(label) }
+                )
+            }
+        }
         DropdownField(
             label = "Mute reminders",
             options = amountOptions,
             selectedValue = if (anyMuted) "Muted" else "none",
-            enabled = true,
+            enabled = enabled,
             onSelected = { value -> onMute(value.toIntOrNull() ?: 0, weeks) },
             haptic = haptic
         )
@@ -684,6 +705,7 @@ private fun MuteBlock(
     if (anyMuted) {
         TextButton(
             onClick = { haptic(HapticType.CLICK); onMute(0, weeks) },
+            enabled = enabled,
             modifier = Modifier.padding(start = 48.dp, bottom = 8.dp)
         ) { Text("Unmute now") }
     }

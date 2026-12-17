@@ -39,7 +39,7 @@ import java.time.ZonedDateTime
  * two days ahead and, if that day has no reservation, says so (it is off by default and has its
  * own channel, its own switch and a "Don't show this" button that switches it off).
  *
- * One inexact alarm per slot is pending while any reminder that uses the slot is on (or a
+ * One exact alarm per slot (see [ExactAlarms]) is pending while any reminder that uses the slot is on (or a
  * one-day "remind me tomorrow" override is waiting for it). The alarm carries its own trigger
  * time, so a firing that Doze delayed past midnight still knows which day it belongs to. The
  * content is decided when the alarm fires, from the history table.
@@ -216,7 +216,7 @@ object DailyReminders {
         val am = ctx.getSystemService(AlarmManager::class.java)
         val trigger = nextTriggerMillis(slot)
         val pi = alarmIntent(ctx, slot, trigger)
-        if (on) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi) else am.cancel(pi)
+        if (on) ExactAlarms.set(ctx, trigger, pi) else am.cancel(pi)
     }
 
     private fun alarmIntent(ctx: Context, slot: ReminderSlot, trigger: Long): PendingIntent =
