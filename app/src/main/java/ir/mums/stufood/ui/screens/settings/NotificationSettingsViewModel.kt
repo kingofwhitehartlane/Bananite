@@ -56,6 +56,8 @@ class NotificationSettingsViewModel(
         prefs.dayReminderReserved.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val excludeWeekend: StateFlow<Boolean> =
         prefs.excludeWeekend.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    val aheadReminderEnabled: StateFlow<Boolean> =
+        prefs.aheadReminderEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /** "Muted until" (epoch day) per kind. Notification buttons write the same values. */
     val dailyMutedUntil: Map<DailyReminderKind, StateFlow<Long>> =
@@ -112,6 +114,7 @@ class NotificationSettingsViewModel(
     fun setDayReminderBuy(on: Boolean) { viewModelScope.launch { prefs.saveDayReminderBuy(on) } }
     fun setDayReminderReserved(on: Boolean) { viewModelScope.launch { prefs.saveDayReminderReserved(on) } }
     fun setExcludeWeekend(on: Boolean) { viewModelScope.launch { prefs.saveExcludeWeekend(on) } }
+    fun setAheadReminderEnabled(on: Boolean) { viewModelScope.launch { prefs.saveAheadReminderEnabled(on) } }
 
     /**
      * Manual mute for a whole group (both night kinds, or both day kinds).

@@ -15,7 +15,7 @@ import java.time.LocalDate
 
 /**
  * Handles the daily reminder alarms, the notification buttons ("Don't remind tomorrow" /
- * "Remind me tomorrow"), and re-arming after a reboot / app update.
+ * "Remind me tomorrow" / the reserve-ahead reminder's "Don't show this"), and re-arming after a reboot / app update.
  *
  * Every path ends by re-arming, and re-arming runs even when handling the action failed or
  * timed out: one bad firing must never leave the app without a pending alarm.
@@ -50,6 +50,7 @@ class DailyReminderReceiver : BroadcastReceiver() {
                 withKindAndDate(intent) { kind, date -> DailyReminders.handleMute(app, kind, date) }
             DailyReminders.ACTION_REMIND_ONCE ->
                 withKindAndDate(intent) { kind, date -> DailyReminders.handleRemindOnce(app, kind, date) }
+            DailyReminders.ACTION_DISABLE_AHEAD -> DailyReminders.handleDisableAhead(app)
             // BOOT_COMPLETED / MY_PACKAGE_REPLACED: nothing to do, the re-arm after this does it all.
         }
     }

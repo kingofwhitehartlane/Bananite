@@ -35,6 +35,10 @@ import java.time.ZonedDateTime
  *  - MORNING 08:00  about today:    not reserved -> "buy food".
  *  - NOON    12:00  about today:    reserved -> "go to the self".
  *
+ * On top of those, the optional "reserve ahead" reminder rides on the NIGHT slot: at 21:00 it looks
+ * two days ahead and, if that day has no reservation, says so (it is off by default and has its
+ * own channel, its own switch and a "Don't show this" button that switches it off).
+ *
  * One inexact alarm per slot is pending while any reminder that uses the slot is on (or a
  * one-day "remind me tomorrow" override is waiting for it). The alarm carries its own trigger
  * time, so a firing that Doze delayed past midnight still knows which day it belongs to. The
@@ -50,10 +54,12 @@ object DailyReminders {
 
     const val CH_NIGHT = "night_reminder"
     const val CH_DAY = "day_reminder"
+    const val CH_AHEAD = "reserve_ahead_reminder"
 
     const val ACTION_FIRE = "ir.mums.stufood.action.DAILY_REMINDER_FIRE"
     const val ACTION_MUTE = "ir.mums.stufood.action.DAILY_REMINDER_MUTE"
     const val ACTION_REMIND_ONCE = "ir.mums.stufood.action.DAILY_REMINDER_REMIND_ONCE"
+    const val ACTION_DISABLE_AHEAD = "ir.mums.stufood.action.DAILY_REMINDER_DISABLE_AHEAD"
     const val EXTRA_SLOT = "slot"
     const val EXTRA_TRIGGER = "trigger_millis"
     const val EXTRA_KIND = "kind"
@@ -67,6 +73,11 @@ object DailyReminders {
     private const val REQ_OPEN_BASE = 4320
     private const val REQ_MUTE_BASE = 4330
     private const val REQ_REMIND_BASE = 4340
+
+    // The reserve-ahead reminder is not a DailyReminderKind, so it has fixed ids of its own.
+    private const val NOTIF_ID_AHEAD = 4305
+    private const val REQ_OPEN_AHEAD = 4350
+    private const val REQ_DISABLE_AHEAD = 4351
 
     /** An alarm delivered later than this is useless ("lunch is at noon"), so it is dropped. */
     private const val MAX_LATE_MS = 3L * 60 * 60 * 1000
@@ -90,6 +101,11 @@ object DailyReminders {
         nm.createNotificationChannel(
             NotificationChannel(CH_DAY, "Daily food reminder", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Reminds you on the day to buy food or to go to the self"
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_AHEAD, "Reserve-ahead reminder", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Two days ahead, tells you which day you have not reserved food for yet"
             }
         )
     }
@@ -149,6 +165,7 @@ object DailyReminders {
                 add(userPrefs.dayReminderEnabled)
                 add(userPrefs.dayReminderBuy)
                 add(userPrefs.dayReminderReserved)
+                add(userPrefs.aheadReminderEnabled)
                 DailyReminderKind.DAY.forEach { add(userPrefs.dailyRemindOnce(it)) }
             }
             combine(inputs) { it.toList() }
@@ -171,6 +188,7 @@ object DailyReminders {
         for (kind in DailyReminderKind.entries) {
             if (p.isOn(kind) || hasUpcomingOverride(p, kind, now)) wanted += kind.slot
         }
+        if (p.aheadReminderEnabled.first()) wanted += ReminderSlot.NIGHT
         for (slot in ReminderSlot.entries) arm(ctx, slot, slot in wanted)
     }
 
@@ -219,7 +237,10 @@ object DailyReminders {
         clearExpiredMutes(p, fireDate)
         clearExpiredOverrides(p, fireDate)
         when (slot) {
-            ReminderSlot.NIGHT -> fireNight(ctx, p, fireDate)
+            ReminderSlot.NIGHT -> {
+                fireNight(ctx, p, fireDate)
+                fireAhead(ctx, p, fireDate)
+            }
             ReminderSlot.MORNING -> fireDaySlot(ctx, p, fireDate, DailyReminderKind.DAY_BUY)
             ReminderSlot.NOON -> fireDaySlot(ctx, p, fireDate, DailyReminderKind.DAY_RESERVED)
         }
@@ -229,6 +250,20 @@ object DailyReminders {
         val buy = DailyReminderKind.NIGHT_BUY.takeIf { p.isOn(it) && !isMutedOn(p, it, fireDate) }
         val reserved = DailyReminderKind.NIGHT_RESERVED.takeIf { p.isOn(it) && !isMutedOn(p, it, fireDate) }
         deliver(ctx, p, fireDate, target = fireDate.plusDays(1), buy = buy, reserved = reserved)
+    }
+
+    /**
+     * "Reserve ahead": at the night slot, looks at the day after tomorrow ([fireDate] + 2; a
+     * Saturday night is about Monday). It only speaks up when that day has no reservation at all,
+     * and it follows the "Exclude weekends" switch, so Thursday and Friday are never nagged about.
+     */
+    private suspend fun fireAhead(ctx: Context, p: UserPrefs, fireDate: LocalDate) {
+        if (!p.aheadReminderEnabled.first()) return
+        val target = fireDate.plusDays(2)
+        if (weekendSkipped(p, target, bypass = false)) return
+        if (BananiteApp.instance.foodHistory.reminderStatus(target) is ReminderDayStatus.NotReserved) {
+            showAhead(ctx, target)
+        }
     }
 
     private suspend fun fireDaySlot(ctx: Context, p: UserPrefs, fireDate: LocalDate, kind: DailyReminderKind) {
@@ -325,6 +360,16 @@ object DailyReminders {
         ctx.getSystemService(NotificationManager::class.java).cancel(NOTIF_ID_BASE + kind.ordinal)
     }
 
+    /**
+     * "Don't show this" on the reserve-ahead notification: switches the setting off (the settings
+     * screen reads the same value) and removes the notification. The receiver re-arms afterwards,
+     * which cancels the night alarm if nothing else needs it.
+     */
+    suspend fun handleDisableAhead(ctx: Context) {
+        prefs.saveAheadReminderEnabled(false)
+        ctx.getSystemService(NotificationManager::class.java).cancel(NOTIF_ID_AHEAD)
+    }
+
     // ------------------------------------------------------------------ notifications
 
     private fun show(
@@ -359,7 +404,7 @@ object DailyReminders {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
 
-        openAppIntent(ctx, kind)?.let { launch ->
+        openAppIntent(ctx, REQ_OPEN_BASE + kind.ordinal)?.let { launch ->
             builder.setContentIntent(launch).addAction(0, "Open app", launch)
         }
         // Night notification whose twin is off: offer a one-day override instead of a mute.
@@ -369,6 +414,35 @@ object DailyReminders {
             builder.addAction(0, "Don't remind tomorrow", buttonIntent(ctx, kind, fireDate, ACTION_MUTE, REQ_MUTE_BASE))
         }
         nm.notify(NOTIF_ID_BASE + kind.ordinal, builder.build())
+    }
+
+    /** The reserve-ahead notification: names the unreserved day by weekday and Jalali date. */
+    private fun showAhead(ctx: Context, target: LocalDate) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (!nm.areNotificationsEnabled()) return
+        ensureChannels(ctx)
+
+        val label = dayLabel(target)
+        val text = "You haven't reserved food for $label yet. Remember to reserve it."
+        val builder = NotificationCompat.Builder(ctx, CH_AHEAD)
+            .setSmallIcon(R.drawable.ic_stat_bell)
+            .setContentTitle("No food reserved for $label")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+
+        openAppIntent(ctx, REQ_OPEN_AHEAD)?.let { launch ->
+            builder.setContentIntent(launch).addAction(0, "Open app", launch)
+        }
+        val disable = PendingIntent.getBroadcast(
+            ctx, REQ_DISABLE_AHEAD,
+            Intent(ctx, DailyReminderReceiver::class.java).setAction(ACTION_DISABLE_AHEAD),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        builder.addAction(0, "Don't show this", disable)
+        // One notification: tonight's replaces last night's if it is still there.
+        nm.notify(NOTIF_ID_AHEAD, builder.build())
     }
 
     private fun mealLine(m: ReservedMeal): String = buildString {
@@ -391,12 +465,12 @@ object DailyReminders {
         return "${JalaliCalendar.weekdayName(j.year, j.month, j.day)} ${j.format()}"
     }
 
-    private fun openAppIntent(ctx: Context, kind: DailyReminderKind): PendingIntent? {
+    private fun openAppIntent(ctx: Context, requestCode: Int): PendingIntent? {
         val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
         } ?: return null
         return PendingIntent.getActivity(
-            ctx, REQ_OPEN_BASE + kind.ordinal, launch,
+            ctx, requestCode, launch,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
     }

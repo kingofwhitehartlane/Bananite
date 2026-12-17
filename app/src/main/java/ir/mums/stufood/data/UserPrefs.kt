@@ -84,7 +84,8 @@ class UserPrefs(private val context: Context) {
                 WHEEL_3D, AUTO_UPDATE, PERSIAN_FONT, RUN_IN_BACKGROUND, LIVE_NOTIFICATIONS,
                 FOOD_FOUND_SOUND, WEEK_REMINDER_ENABLED, WEEK_REMINDER_DAY, WEEK_REMINDER_HOUR,
                 WEEK_REMINDER_MINUTE, NIGHT_REMINDER_ENABLED, NIGHT_REMINDER_BUY, NIGHT_REMINDER_RESERVED,
-                DAY_REMINDER_ENABLED, DAY_REMINDER_BUY, DAY_REMINDER_RESERVED, EXCLUDE_WEEKEND
+                DAY_REMINDER_ENABLED, DAY_REMINDER_BUY, DAY_REMINDER_RESERVED, EXCLUDE_WEEKEND,
+                AHEAD_REMINDER_ENABLED
             ).associateBy { it.name }
         }
 
@@ -147,6 +148,9 @@ class UserPrefs(private val context: Context) {
         private val DAY_REMINDER_RESERVED = booleanPreferencesKey("day_reminder_reserved")
         private val EXCLUDE_WEEKEND = booleanPreferencesKey("daily_reminder_exclude_weekend")
 
+        // Notifications -> "Reserve ahead" reminder (2 days before an unreserved day). Default OFF.
+        private val AHEAD_REMINDER_ENABLED = booleanPreferencesKey("ahead_reminder_enabled")
+
         /** "Muted until" per reminder kind: an epoch day (exclusive). Absent = not muted. */
         private fun muteKey(kind: DailyReminderKind) = longPreferencesKey("daily_mute_until_${kind.id}")
 
@@ -157,7 +161,8 @@ class UserPrefs(private val context: Context) {
         private val DAILY_REMINDER_KEYS: List<Preferences.Key<*>> by lazy {
             listOf<Preferences.Key<*>>(
                 NIGHT_REMINDER_ENABLED, NIGHT_REMINDER_BUY, NIGHT_REMINDER_RESERVED,
-                DAY_REMINDER_ENABLED, DAY_REMINDER_BUY, DAY_REMINDER_RESERVED, EXCLUDE_WEEKEND
+                DAY_REMINDER_ENABLED, DAY_REMINDER_BUY, DAY_REMINDER_RESERVED, EXCLUDE_WEEKEND,
+                AHEAD_REMINDER_ENABLED
             ) + DailyReminderKind.entries.map { muteKey(it) } +
                 DailyReminderKind.entries.map { remindOnceKey(it) }
         }
@@ -230,6 +235,9 @@ class UserPrefs(private val context: Context) {
     val dayReminderBuy: Flow<Boolean> = context.uiDataStore.data.map { it.safe(DAY_REMINDER_BUY) ?: true }
     val dayReminderReserved: Flow<Boolean> = context.uiDataStore.data.map { it.safe(DAY_REMINDER_RESERVED) ?: true }
     val excludeWeekend: Flow<Boolean> = context.uiDataStore.data.map { it.safe(EXCLUDE_WEEKEND) ?: true }
+
+    /** "Reserve ahead" reminder: 2 days before a day with no reservation (default OFF). */
+    val aheadReminderEnabled: Flow<Boolean> = context.uiDataStore.data.map { it.safe(AHEAD_REMINDER_ENABLED) ?: false }
 
     /** Epoch day the kind is muted until (exclusive); 0 = not muted. */
     fun dailyMutedUntil(kind: DailyReminderKind): Flow<Long> =
@@ -354,6 +362,7 @@ class UserPrefs(private val context: Context) {
         }
     }
     suspend fun saveExcludeWeekend(on: Boolean) { context.uiDataStore.edit { it[EXCLUDE_WEEKEND] = on } }
+    suspend fun saveAheadReminderEnabled(on: Boolean) { context.uiDataStore.edit { it[AHEAD_REMINDER_ENABLED] = on } }
 
     /**
      * Sets "muted until" for [kinds] in one atomic edit (the settings screen and the
