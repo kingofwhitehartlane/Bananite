@@ -24,7 +24,7 @@ enum class BackupKind(
     ALL("All", "Settings, saved login and food history in one file", "all"),
     SETTINGS("Settings & preferences", "Theme, animations, notifications, haptics and the rest", "settings"),
     USER("User", "Saved student ID and password, and the food history ID", "user"),
-    TABLE("Local table", "Every meal saved in the food history on this device", "table");
+    TABLE("Local history", "Every meal saved in the food history on this device", "table");
 
     val includesSettings get() = this == ALL || this == SETTINGS
     val includesUser get() = this == ALL || this == USER
@@ -189,3 +189,5 @@ object BackupManager {
         }
     }
 }
+
+

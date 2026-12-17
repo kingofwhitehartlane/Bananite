@@ -141,6 +141,7 @@ internal fun NewReservationContent(
                             }
                     }
                 }
+                }
                 Spacer(Modifier.height(12.dp))
 
                 if (state.meals.isNotEmpty()) {
@@ -277,5 +278,4 @@ internal fun NewReservationContent(
         }
         }
     }
-}
 }

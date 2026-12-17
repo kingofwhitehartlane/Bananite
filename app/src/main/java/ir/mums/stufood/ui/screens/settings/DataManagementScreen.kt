@@ -62,11 +62,11 @@ private fun backupFileName(kind: BackupKind): String {
 }
 
 /**
- * Settings → Data / Preference Management.
+ * Settings → Reset & Backup.
  *
  *  - Reset: "Reset all settings" on top (tap = confirm), with an arrow that drops down the
  *    single-section resets. Below it, forgetting the saved login and clearing the food history.
- *  - Backup: one dropdown (All / Settings & preferences / User / Local table) that writes a
+ *  - Backup: one dropdown (All / Settings & preferences / User / Local history) that writes a
  *    file the user picks, plus "Restore from backup file".
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -245,7 +245,7 @@ fun DataManagementScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Data & Preferences") },
+                title = { Text("Reset & Backup") },
                 navigationIcon = {
                     IconButton(onClick = {
                         haptic(HapticType.CLICK)
@@ -605,3 +605,6 @@ private fun ConfirmDialog(
         }
     )
 }
+
+
+

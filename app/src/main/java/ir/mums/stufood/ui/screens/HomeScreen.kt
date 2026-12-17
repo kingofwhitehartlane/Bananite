@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
@@ -113,7 +114,7 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.weight(1f))
                         // CONDITIONALLY RENDER WELCOME LABEL
                         if (welcomeNameEnabled) {
-                            WelcomeLabel(modifier = Modifier.padding(end = 16.dp))
+                            WelcomeLabel(modifier = Modifier.absolutePadding(right = 16.dp)) // absolute: the label itself is RTL, so "end" would flip to the left
                         }
                     }
                 },
@@ -170,7 +171,7 @@ fun HomeScreen(
             
             HomeMenuCard(
                 title = "Settings",
-                subtitle = "App preferences and animations",
+                subtitle = "Theme, notifications & backup",
                 icon = Icons.Default.Settings,
                 hapticsEnabled = hapticEnabled, 
                 onClick = { onNavigate(Screen.Settings) }
@@ -291,3 +292,6 @@ private fun HomeMenuCard(
         }
     }
 }
+
+
+

@@ -36,7 +36,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     object NotificationSettings : Screen("notification_settings", "Notifications", Icons.Default.Notifications)
     object AnimationSettings : Screen("animation_settings", "Animations", Icons.Default.Animation)
     object ReleasesSettings : Screen("releases_settings", "Releases & Issues", Icons.Default.NewReleases)
-    object DataManagement : Screen("data_management", "Data / Preference Management", Icons.Default.Storage)
+    object DataManagement : Screen("data_management", "Reset & Backup", Icons.Default.Storage)
 
     companion object {
         /** Every screen. Lazy so the object singletons are not touched during class init. */
@@ -48,3 +48,5 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
         fun fromRoute(route: String?): Screen? = all.firstOrNull { it.route == route }
     }
 }
+
+

@@ -47,13 +47,6 @@ val ParastooFamily = FontFamily(
     Font(R.font.parastoo_bold, FontWeight.Bold)
 )
 
-val GandomFamily = FontFamily(
-    Font(R.font.gandom_regular, FontWeight.Normal),
-    Font(R.font.gandom_regular, FontWeight.Medium),
-    Font(R.font.gandom_regular, FontWeight.SemiBold),
-    Font(R.font.gandom_regular, FontWeight.Bold)
-)
-
 val SamimFamily = FontFamily(
     Font(R.font.samim_regular, FontWeight.Normal),
     Font(R.font.samim_medium, FontWeight.Medium),
@@ -69,11 +62,10 @@ data class PersianFontOption(
 )
 
 val PersianFontOptions: List<PersianFontOption> = listOf(
-    PersianFontOption("sahel", "Sahel (Default)", SahelFamily, sizeScale = 1.05f),
+    PersianFontOption("sahel", "Sahel (Default)", SahelFamily),
     PersianFontOption("ganjnameh", "Ganjnameh", GanjnamehFamily, sizeScale = 0.95f),
     PersianFontOption("vazirmatn", "Vazirmatn", VazirFamily),
     PersianFontOption("parastoo", "Parastoo", ParastooFamily, sizeScale = 1.3f),
-    PersianFontOption("gandom", "Gandom", GandomFamily),
     PersianFontOption("samim", "Samim", SamimFamily),
 )
 
@@ -83,7 +75,7 @@ fun persianFontFor(id: String): FontFamily =
     PersianFontOptions.firstOrNull { it.id == id }?.family ?: SahelFamily
 
 fun persianFontScaleFor(id: String): Float =
-    PersianFontOptions.firstOrNull { it.id == id }?.sizeScale ?: 1f
+    (PersianFontOptions.firstOrNull { it.id == id } ?: PersianFontOptions.first()).sizeScale
 
 // Keep this as the "default" for pure-Latin UI labels
 val AppFontFamily = MontserratFamily
@@ -163,3 +155,5 @@ val Typography = Typography(
         letterSpacing = 0.1.sp
     ),
 )
+
+

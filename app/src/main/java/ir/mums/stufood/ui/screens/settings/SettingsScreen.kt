@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -93,11 +94,23 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Text(
-                    text = "Version ${BuildConfig.VERSION_NAME}",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Thin),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                // Version + "opens a link" icon, centred together under the name.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Version ${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Thin),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                        contentDescription = "Opens in browser",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
             }
 
             // 2. Sub menus. The red one at the bottom holds everything destructive
@@ -111,7 +124,7 @@ fun SettingsScreen(
                     { SubMenuItem("Releases & Issues", Icons.Default.NewReleases, hapticEnabled) { onNavigate(Screen.ReleasesSettings) } },
                     {
                         SubMenuItem(
-                            title = "Data / Preference Management",
+                            title = "Reset & Backup",
                             icon = Icons.Default.Storage,
                             hapticEnabled = hapticEnabled,
                             danger = true
@@ -143,27 +156,6 @@ fun SettingsScreen(
                         vm.setHapticFeedbackEnabled(newValue)
                     }
                 )
-            }
-
-            // 4. Heads up card (moved from Home)
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                )
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "Heads up",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    Text(
-                        text = "Your phone must not be connected to foreign VPN for the app to reach stufood.mums.ac.ir",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                }
             }
         }
     }
@@ -231,3 +223,5 @@ private fun SubMenuItem(
         )
     }
 }
+
+

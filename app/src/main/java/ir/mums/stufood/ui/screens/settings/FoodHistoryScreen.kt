@@ -250,8 +250,10 @@ fun FoodHistoryScreen(
                     actions = {
                         if (user != null) {
                             val name = user.name?.takeIf { it.isNotBlank() } ?: "Student"
-                            // Name + ID when short enough; only the name when they are too long.
-                            val pillId = user.id.takeIf { name.length <= 16 }
+                            // Name only (no ID). When it is still long, keep just the first name.
+                            val pillName = if (name.length > 16) {
+                                name.trim().split(Regex("\\s+")).first()
+                            } else name
                             if (morphMode) {
                                 AnimatedVisibility(
                                     visible = headerCollapsed,
@@ -259,8 +261,7 @@ fun FoodHistoryScreen(
                                     exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.6f)
                                 ) {
                                     ProfilePill(
-                                        name = name,
-                                        id = pillId,
+                                        name = pillName,
                                         modifier = Modifier
                                             .sharedBounds(
                                                 rememberSharedContentState(key = HistoryProfileKey),
@@ -271,8 +272,7 @@ fun FoodHistoryScreen(
                                 }
                             } else {
                                 ProfilePill(
-                                    name = name,
-                                    id = pillId,
+                                    name = pillName,
                                     modifier = Modifier
                                         .alpha(collapseFraction)
                                         .padding(end = 12.dp)
@@ -533,9 +533,9 @@ private fun ProfileCard(
     }
 }
 
-/** The collapsed form of the profile card: the student's name (+ ID when it fits). */
+/** The collapsed form of the profile card: the student's name only. */
 @Composable
-private fun ProfilePill(name: String, id: String?, modifier: Modifier = Modifier) {
+private fun ProfilePill(name: String, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.widthIn(max = 220.dp),
         shape = RoundedCornerShape(12.dp),
@@ -554,15 +554,6 @@ private fun ProfilePill(name: String, id: String?, modifier: Modifier = Modifier
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
-            if (id != null) {
-                Text(
-                    "ID $id",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
         }
     }
 }
@@ -827,3 +818,5 @@ private fun EmptyHistory() {
         )
     }
 }
+
+
