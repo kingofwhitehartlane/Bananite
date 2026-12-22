@@ -27,6 +27,7 @@ import org.json.JSONObject
 import java.io.IOException
 import java.security.GeneralSecurityException
 import ir.mums.stufood.ui.theme.DEFAULT_PERSIAN_FONT_ID
+import ir.mums.stufood.service.DailyReminders
 
 // 1. Standard DataStore for NON-SENSITIVE UI/Animation settings
 private val Context.uiDataStore: DataStore<Preferences> by preferencesDataStore(name = "ui_prefs")
@@ -474,6 +475,54 @@ class UserPrefs(private val context: Context) {
         context.uiDataStore.edit { prefs ->
             prefs.remove(AUTO_UPDATE)
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // IS A SECTION AT ITS DEFAULTS? (the check marks next to the per-section resets)
+    //
+    // A key that is absent or holds its default value counts as default. Keep each check
+    // in step with the matching reset above and the getters' fallbacks.
+    // -----------------------------------------------------------------------
+
+    private inline fun <reified T : Any> Preferences.isAt(key: Preferences.Key<T>, default: T) =
+        (safe(key) ?: default) == default
+
+    val themeSettingsAreDefault: Flow<Boolean> = context.uiDataStore.data.map { p ->
+        p.isAt(THEME_MODE, "system") && p.isAt(PURE_BLACK, false) &&
+            p.isAt(COLOR_SCHEME, "dynamic") && p.isAt(PERSIAN_FONT, DEFAULT_PERSIAN_FONT_ID)
+    }
+
+    val animationSettingsAreDefault: Flow<Boolean> = context.uiDataStore.data.map { p ->
+        p.isAt(ANIMATION_TYPE, "smooth") && p.isAt(BOUNCINESS, "medium") &&
+            p.isAt(CREDIT_TRANSITION, "fade") && p.isAt(WELCOME_NAME_ENABLED, true) &&
+            p.isAt(DISABLE_ALL_ANIMATIONS, false) && p.isAt(WHEEL_3D, true)
+    }
+
+    val updateSettingsAreDefault: Flow<Boolean> =
+        context.uiDataStore.data.map { it.isAt(AUTO_UPDATE, true) }
+
+    /**
+     * SETUP_PROMPT_DONE is left out: it only records that a popup was answered. Mutes, "skip"
+     * and "remind me tomorrow" count only while they still have an effect.
+     */
+    val notificationSettingsAreDefault: Flow<Boolean> = context.uiDataStore.data.map { p ->
+        val today = DailyReminders.now().toLocalDate()
+        p.isAt(RUN_IN_BACKGROUND, false) && p.isAt(LIVE_NOTIFICATIONS, false) &&
+            p.isAt(FOOD_FOUND_SOUND, true) &&
+            p.isAt(WEEK_REMINDER_ENABLED, true) &&
+            p.isAt(WEEK_REMINDER_DAY, DEFAULT_WEEK_REMINDER_DAY) &&
+            p.isAt(WEEK_REMINDER_HOUR, DEFAULT_WEEK_REMINDER_HOUR) &&
+            p.isAt(WEEK_REMINDER_MINUTE, DEFAULT_WEEK_REMINDER_MINUTE) &&
+            p.isAt(WEEK_REMINDER_SKIP_NEXT, false) &&
+            (p.safe(WEEK_REMINDER_MUTED_UNTIL) ?: 0L) <= System.currentTimeMillis() &&
+            p.isAt(NIGHT_REMINDER_ENABLED, true) && p.isAt(NIGHT_REMINDER_BUY, true) &&
+            p.isAt(NIGHT_REMINDER_RESERVED, true) && p.isAt(DAY_REMINDER_ENABLED, false) &&
+            p.isAt(DAY_REMINDER_BUY, true) && p.isAt(DAY_REMINDER_RESERVED, true) &&
+            p.isAt(EXCLUDE_WEEKEND, true) && p.isAt(AHEAD_REMINDER_ENABLED, false) &&
+            DailyReminderKind.entries.all { kind ->
+                DailyReminders.daysLeft(kind, p.safe(muteKey(kind)) ?: 0L) == 0 &&
+                    !DailyReminders.isOverrideUpcoming(kind, p.safe(remindOnceKey(kind)) ?: 0L)
+            }
     }
 
     // -----------------------------------------------------------------------

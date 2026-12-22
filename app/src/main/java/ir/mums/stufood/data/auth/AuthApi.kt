@@ -2,6 +2,7 @@ package ir.mums.stufood.data.auth
 
 import android.util.Log
 import ir.mums.stufood.data.net.StufoodEndpoints
+import ir.mums.stufood.data.net.SessionProbe
 import ir.mums.stufood.data.net.StufoodHttp
 import ir.mums.stufood.data.session.StufoodSession
 import okhttp3.FormBody
@@ -212,6 +213,30 @@ class AuthApi(
                 stillLoginForm && messages.size == 1 -> LoginResult.Failure(messages.single())
                 stillLoginForm -> LoginResult.Failure("$GENERIC_FAILURE_MESSAGE $SEE_LOG")
                 else -> LoginResult.Failure(UNEXPECTED_REPLY_MESSAGE)
+            }
+        }
+    }
+
+    /**
+     * Asks for the student's main page and says whether the site treats us as logged out.
+     * Network errors and server errors throw or return false: they prove nothing.
+     */
+    suspend fun isSessionGone(): Boolean = http.io {
+        val request = Request.Builder()
+            .url(StufoodEndpoints.MAIN_STUDENT)
+            .header("Accept", StufoodHttp.HTML_ACCEPT)
+            .tag(SessionProbe::class.java, SessionProbe)
+            .build()
+        http.client.newCall(request).execute().use { response ->
+            when {
+                response.code == 401 -> true
+                StufoodEndpoints.isLoginPath(response.request.url.encodedPath) -> true
+                !response.isSuccessful -> false
+                else -> {
+                    val doc = Jsoup.parse(response.body?.string().orEmpty())
+                    doc.getElementById("body_lblFullname") == null &&
+                        doc.selectFirst("input[type=password]") != null
+                }
             }
         }
     }

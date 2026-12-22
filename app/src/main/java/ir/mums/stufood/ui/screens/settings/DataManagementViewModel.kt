@@ -38,6 +38,11 @@ class DataManagementViewModel(
     // RESET
     // -----------------------------------------------------------------------
 
+    val themeIsDefault = prefs.themeSettingsAreDefault
+    val notificationsAreDefault = prefs.notificationSettingsAreDefault
+    val animationsAreDefault = prefs.animationSettingsAreDefault
+    val updatesAreDefault = prefs.updateSettingsAreDefault
+
     fun resetToDefaults() { viewModelScope.launch { prefs.resetToDefaults() } }
     fun resetThemeSettings() { viewModelScope.launch { prefs.resetThemeSettings() } }
     fun resetNotificationSettings() { viewModelScope.launch { prefs.resetNotificationSettings() } }

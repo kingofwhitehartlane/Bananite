@@ -86,6 +86,10 @@ class LoginViewModel(
 
     /** Re-fetches the login page (which gives us a fresh captcha). Safe to call repeatedly. */
     fun loadLoginPage() {
+        if (repo.sessionExpired.value) {
+            repo.acknowledgeSessionExpired()
+            fail("Your session expired. Log in again.")
+        }
         if (loadJob?.isActive == true) return // ignore double taps
         _uiState.value = LoginUiState.Loading
         loadJob = viewModelScope.launch {
@@ -182,8 +186,3 @@ sealed class LoginUiState {
     /** Login succeeded — UI should navigate away. */
     object Success : LoginUiState()
 }
-
-
-
-
-

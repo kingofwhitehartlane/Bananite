@@ -1,5 +1,7 @@
 package ir.mums.stufood.ui.screens.settings
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -73,6 +75,8 @@ private fun backupFileName(kind: BackupKind): String {
 @Composable
 fun DataManagementScreen(
     onBack: () -> Unit,
+    /** Arrive with the backup options already open ("Back up first" from another screen). */
+    openBackup: Boolean = false,
     vm: DataManagementViewModel = viewModel()
 ) {
     val hapticEnabled by vm.hapticFeedbackEnabled.collectAsState(initial = true)
@@ -94,7 +98,14 @@ fun DataManagementScreen(
     // Dropdowns
     var sectionsOpen by rememberSaveable { mutableStateOf(false) }
     var backupOpen by rememberSaveable { mutableStateOf(false) }
-    val resetDone = remember { mutableStateMapOf<ResetSection, Boolean>() }
+    // The check marks reflect the saved settings, not what was tapped here.
+    val themeDefault by vm.themeIsDefault.collectAsState(initial = false)
+    val notificationsDefault by vm.notificationsAreDefault.collectAsState(initial = false)
+    val animationsDefault by vm.animationsAreDefault.collectAsState(initial = false)
+    val updatesDefault by vm.updatesAreDefault.collectAsState(initial = false)
+    var sectionToReset by rememberSaveable { mutableStateOf<ResetSection?>(null) }
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
 
     // Backup: a kind that includes the password is confirmed first, then the file picker opens.
     var backupWarning by remember { mutableStateOf<BackupKind?>(null) }
@@ -121,7 +132,40 @@ fun DataManagementScreen(
     val enter = if (animationsEnabled) fadeIn() + expandVertically() else EnterTransition.None
     val exit = if (animationsEnabled) fadeOut() + shrinkVertically() else ExitTransition.None
 
+    // Opens the backup options and brings them into view (the backup card is the last one).
+    fun showBackup() {
+        backupOpen = true
+        scope.launch {
+            delay(350) // let the list expand first, so the scroll has somewhere to go
+            if (animationsEnabled) scrollState.animateScrollTo(scrollState.maxValue)
+            else scrollState.scrollTo(scrollState.maxValue)
+        }
+    }
+    LaunchedEffect(Unit) { if (openBackup) showBackup() }
+
     // ---------------------------------------------------------------- dialogs
+
+    sectionToReset?.let { section ->
+        ConfirmDialog(
+            icon = section.icon,
+            title = "Reset ${section.title}?",
+            text = "The settings in this section go back to their defaults. This can't be undone.",
+            confirmLabel = "Reset",
+            danger = false,
+            haptic = haptic,
+            onConfirm = {
+                haptic(HapticType.SUCCESS)
+                when (section) {
+                    ResetSection.THEME -> vm.resetThemeSettings()
+                    ResetSection.NOTIFICATIONS -> vm.resetNotificationSettings()
+                    ResetSection.ANIMATIONS -> vm.resetAnimationSettings()
+                    ResetSection.UPDATES -> vm.resetUpdateSettings()
+                }
+                sectionToReset = null
+            },
+            onDismiss = { sectionToReset = null }
+        )
+    }
 
     if (showResetConfirm) {
         ConfirmDialog(
@@ -135,8 +179,11 @@ fun DataManagementScreen(
             onConfirm = {
                 haptic(HapticType.HEAVY)
                 vm.resetToDefaults()
-                resetDone.clear()
                 showResetConfirm = false
+            },
+            onBackupFirst = {
+                showResetConfirm = false
+                showBackup()
             },
             onDismiss = { showResetConfirm = false }
         )
@@ -157,6 +204,10 @@ fun DataManagementScreen(
                 vm.forgetSavedLogin()
                 showForgetConfirm = false
             },
+            onBackupFirst = {
+                showForgetConfirm = false
+                showBackup()
+            },
             onDismiss = { showForgetConfirm = false }
         )
     }
@@ -176,6 +227,10 @@ fun DataManagementScreen(
                 haptic(HapticType.HEAVY)
                 vm.clearFoodHistory()
                 showClearHistoryConfirm = false
+            },
+            onBackupFirst = {
+                showClearHistoryConfirm = false
+                showBackup()
             },
             onDismiss = { showClearHistoryConfirm = false }
         )
@@ -271,7 +326,7 @@ fun DataManagementScreen(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -336,19 +391,24 @@ fun DataManagementScreen(
                                 modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 4.dp)
                             )
                             ResetSection.entries.forEach { section ->
-                                val done = resetDone[section] == true
+                                val done = when (section) {
+                                    ResetSection.THEME -> themeDefault
+                                    ResetSection.NOTIFICATIONS -> notificationsDefault
+                                    ResetSection.ANIMATIONS -> animationsDefault
+                                    ResetSection.UPDATES -> updatesDefault
+                                }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
-                                            haptic(if (done) HapticType.TICK else HapticType.SUCCESS)
-                                            when (section) {
-                                                ResetSection.THEME -> vm.resetThemeSettings()
-                                                ResetSection.NOTIFICATIONS -> vm.resetNotificationSettings()
-                                                ResetSection.ANIMATIONS -> vm.resetAnimationSettings()
-                                                ResetSection.UPDATES -> vm.resetUpdateSettings()
+                                            haptic(HapticType.TICK)
+                                            if (done) {
+                                                scope.launch {
+                                                    snackbarHost.showSnackbar("${section.title} is already at its defaults")
+                                                }
+                                            } else {
+                                                sectionToReset = section
                                             }
-                                            resetDone[section] = true
                                         }
                                         .padding(horizontal = 16.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -368,7 +428,7 @@ fun DataManagementScreen(
                                     if (done) {
                                         Icon(
                                             Icons.Default.CheckCircle,
-                                            contentDescription = "Reset done",
+                                            contentDescription = "At default settings",
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -574,7 +634,8 @@ private fun ConfirmDialog(
     danger: Boolean,
     haptic: (HapticType) -> Unit,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onBackupFirst: (() -> Unit)? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -586,7 +647,24 @@ private fun ConfirmDialog(
             )
         },
         title = { Text(title) },
-        text = { Text(text) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(text)
+                if (onBackupFirst != null) {
+                    OutlinedButton(
+                        onClick = {
+                            haptic(HapticType.CLICK)
+                            onBackupFirst()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Backup, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Back up first")
+                    }
+                }
+            }
+        },
         confirmButton = {
             TextButton(
                 onClick = onConfirm,
@@ -605,6 +683,3 @@ private fun ConfirmDialog(
         }
     )
 }
-
-
-

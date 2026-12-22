@@ -19,6 +19,9 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+/** Request tag of the session check itself, so that it doesn't report suspicions about itself. */
+object SessionProbe
+
 /** A non-2xx answer from the site. [code] is the HTTP status. */
 class StufoodHttpException(val code: Int, message: String) : IOException(message)
 
@@ -34,7 +37,12 @@ class StufoodHttpException(val code: Int, message: String) : IOException(message
  *    menu, so that cancelling a coroutine (e.g. leaving a week while it is still
  *    loading) really cancels the in-flight HTTP call instead of letting it finish.
  */
-class StufoodHttp(cookieJar: InMemoryCookieJar, context: Context) {
+class StufoodHttp(
+    cookieJar: InMemoryCookieJar,
+    context: Context,
+    /** Called when a reply looks like the site no longer knows us. */
+    private val onSessionSuspect: () -> Unit
+) {
 
     private val appContext = context.applicationContext
 
@@ -49,7 +57,16 @@ class StufoodHttp(cookieJar: InMemoryCookieJar, context: Context) {
         .addInterceptor { chain ->
             val builder = chain.request().newBuilder()
             chromeHeaders.forEach { (name, value) -> builder.header(name, value) }
-            chain.proceed(builder.build())
+            val original = chain.request()
+            val response = chain.proceed(builder.build())
+            // A request for some other page that answers 401, or ends up on the login page.
+            if (original.tag(SessionProbe::class.java) == null &&
+                !StufoodEndpoints.isLoginPath(original.url.encodedPath) &&
+                (response.code == 401 || StufoodEndpoints.isLoginPath(response.request.url.encodedPath))
+            ) {
+                onSessionSuspect()
+            }
+            response
         }
         .build()
 

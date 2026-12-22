@@ -137,6 +137,9 @@ class BuyFoodViewModel(
         val refreshTick: Int = 0,
         /** SystemClock.elapsedRealtime() when the current auto cycle began — drives the ring. */
         val cycleStartedAt: Long = 0L,
+        /** Credit balance for the top-bar pill, fetched after the page so it never delays it. */
+        val credit: String? = null,
+        val creditLoading: Boolean = true,
         /** Foods picked for auto-buy. Empty = not configured (auto-buy buys the first food, as before). */
         val foodPicker: FoodPickerState = FoodPickerState()
     )
@@ -209,6 +212,10 @@ class BuyFoodViewModel(
         // Logout / new login: drop the old page so the next visit loads a fresh one.
         viewModelScope.launch {
             repo.sessionEpoch.drop(1).collect {
+                // Still auto-searching means the session expired under us (logging out needs
+                // leaving this screen first): tell the person before everything is reset.
+                if (_state.value.autoRefresh) AutoSearchBridge.onResult(false, null, null, SESSION_MSG)
+                creditJob?.cancel()
                 resetToggles()
                 started = false
                 _error.value = null
@@ -224,6 +231,7 @@ class BuyFoodViewModel(
 
     private var autoJob: Job? = null
     private var pickerJob: Job? = null
+    private var creditJob: Job? = null
     private var autoBuyCatchUpPending = false
 
     // ------------------------------------------------------------------
@@ -231,10 +239,14 @@ class BuyFoodViewModel(
     // ------------------------------------------------------------------
 
     fun load(force: Boolean = false) {
-        if (started && !force) return
+        if (started && !force) {
+            // Coming back to the screen: the balance may have changed in the meantime.
+            if (_state.value.page != null) refreshCredit()
+            return
+        }
         started = true
         _error.value = null
-        _state.update { it.copy(loading = true) }
+        _state.update { it.copy(loading = true, creditLoading = true) }
         viewModelScope.launch {
             try {
                 val page = repo.fetchBuyFoodPage()
@@ -246,16 +258,34 @@ class BuyFoodViewModel(
                         meal = page.selectedMeal
                     )
                 }
+                refreshCredit()
             } catch (e: SessionExpiredException) {
                 Log.w(TAG, "load: no Buy Food form", e)
                 started = false
                 _error.value = ErrorEvent("Buy Food isn't available right now, or your session expired. Try logging in again.")
-                _state.update { it.copy(loading = false) }
+                _state.update { it.copy(loading = false, creditLoading = false) }
             } catch (t: Throwable) {
                 Log.e(TAG, "load failed", t)
                 started = false
                 _error.value = ErrorEvent("Couldn't load the page. Check your connection and retry.")
-                _state.update { it.copy(loading = false) }
+                _state.update { it.copy(loading = false, creditLoading = false) }
+            }
+        }
+    }
+
+    /** Runs on its own; a failure just leaves the last known balance (or no pill). */
+    private fun refreshCredit() {
+        creditJob?.cancel()
+        _state.update { it.copy(creditLoading = true) }
+        creditJob = viewModelScope.launch {
+            try {
+                val credit = repo.fetchCredit()
+                _state.update { it.copy(credit = credit ?: it.credit, creditLoading = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w(TAG, "credit fetch failed", t)
+                _state.update { it.copy(creditLoading = false) }
             }
         }
     }
@@ -611,7 +641,8 @@ class BuyFoodViewModel(
         autoJob = null
         pickerJob?.cancel()
         pickerJob = null
-        AutoSearchBridge.end()
+        // A finished session's result must survive until its notification is drawn.
+        if (!AutoSearchBridge.snapshot.value.phase.isTerminal) AutoSearchBridge.end()
         _error.value = null
         _state.update {
             it.copy(
@@ -691,12 +722,8 @@ class BuyFoodViewModel(
                 _purchaseResult.value = PurchaseResult(success = false, message = errMsg)
                 AutoSearchBridge.onResult(false, fresh.food, null, errMsg, selfName = fresh.self)
             }
+            // Also after a failure: the request may still have gone through.
+            refreshCredit()
         }
     }
 }
-
-
-
-
-
-

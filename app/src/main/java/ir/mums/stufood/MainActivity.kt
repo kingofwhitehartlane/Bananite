@@ -69,6 +69,12 @@ class MainActivity : ComponentActivity() {
             App()
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        // The session often ends while the app sits in the background.
+        BananiteApp.instance.repository.requestSessionCheck()
+    }
 }
 
 /** Persists a [Screen] across activity recreation by saving its route string. */
@@ -98,11 +104,20 @@ private fun App() {
     // Notification settings can be opened from Settings or from the Buy Food popup; back returns there.
     var notificationOrigin by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.Settings) }
 
-    // After process death the restored screen may need a session we no longer have
-    // (cookies live in memory only), so fall back to the login screen.
-    LaunchedEffect(Unit) {
-        if (!loggedIn && currentScreen in sessionScreens) currentScreen = Screen.Login
+    // The site ended the session: go to the login screen from wherever we are. The second
+    // check covers process death (cookies live in memory only), including a later "back"
+    // from Settings to a screen that needs a session.
+    val sessionExpired by BananiteApp.instance.repository.sessionExpired.collectAsState()
+    LaunchedEffect(sessionExpired, currentScreen) {
+        if (sessionExpired) {
+            currentScreen = Screen.Login
+        } else if (currentScreen in sessionScreens && !BananiteApp.instance.repository.isLoggedIn()) {
+            currentScreen = Screen.Login
+        }
     }
+
+    // Data management can also be opened from Food History ("Back up first"); back returns there.
+    var dataOrigin by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.Settings) }
 
     BackHandler(enabled = currentScreen != Screen.Home && currentScreen != Screen.Login) {
         currentScreen = when (currentScreen) {
@@ -114,7 +129,7 @@ private fun App() {
             Screen.NotificationSettings -> notificationOrigin
             Screen.AnimationSettings -> Screen.Settings
             Screen.ReleasesSettings -> Screen.Settings
-            Screen.DataManagement   -> Screen.Settings
+            Screen.DataManagement   -> dataOrigin
             else                    -> Screen.Home
         }
     }
@@ -146,15 +161,25 @@ private fun App() {
                 Screen.Settings -> SettingsScreen(onNavigate = { target ->
                     // SettingsScreen's back arrow calls onNavigate(Screen.Home)
                     if (target == Screen.NotificationSettings) notificationOrigin = Screen.Settings
+                    if (target == Screen.DataManagement) dataOrigin = Screen.Settings
                     currentScreen = if (target == Screen.Home) settingsOrigin else target
                 })
                 Screen.Reservation -> ReservationHost(onBack = { currentScreen = Screen.Home })
-                Screen.FoodHistory -> FoodHistoryScreen(onBack = { currentScreen = Screen.Settings })
+                Screen.FoodHistory -> FoodHistoryScreen(
+                    onBack = { currentScreen = Screen.Settings },
+                    onOpenBackup = {
+                        dataOrigin = Screen.FoodHistory
+                        currentScreen = Screen.DataManagement
+                    }
+                )
                 Screen.ThemeSettings -> ThemeSettingsScreen(onBack = { currentScreen = Screen.Settings })
                 Screen.NotificationSettings -> NotificationSettingsScreen(onBack = { currentScreen = notificationOrigin })
                 Screen.AnimationSettings -> AnimationSettingsScreen(onBack = { currentScreen = Screen.Settings })
                 Screen.ReleasesSettings -> ReleasesSettingsScreen(onBack = { currentScreen = Screen.Settings })
-                Screen.DataManagement -> DataManagementScreen(onBack = { currentScreen = Screen.Settings })
+                Screen.DataManagement -> DataManagementScreen(
+                    onBack = { currentScreen = dataOrigin },
+                    openBackup = dataOrigin == Screen.FoodHistory
+                )
                 Screen.BuyFood -> BuyFoodScreen(
                     onBack = { currentScreen = Screen.Home },
                     onOpenNotificationSettings = {

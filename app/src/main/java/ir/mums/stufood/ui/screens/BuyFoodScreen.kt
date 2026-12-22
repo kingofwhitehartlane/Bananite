@@ -93,6 +93,29 @@ private fun Context.findActivity(): Activity? {
 /** "Later" on the first-time popup: stay quiet until the app is restarted. */
 private var setupPromptSnoozed = false
 
+/** Same look as the reservation menu's pill; dots while the balance is on its way. */
+@Composable
+private fun CreditPill(credit: String?, loading: Boolean) {
+    if (credit == null && !loading) return
+    Surface(
+        modifier = Modifier.padding(end = 12.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.primaryContainer
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).height(20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (loading) LoadingDots(dotSize = 5.dp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            else Text(
+                text = credit.orEmpty(),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BuyFoodScreen(
@@ -373,6 +396,7 @@ fun BuyFoodScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
+                actions = { CreditPill(credit = state.credit, loading = state.creditLoading) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface
                 )

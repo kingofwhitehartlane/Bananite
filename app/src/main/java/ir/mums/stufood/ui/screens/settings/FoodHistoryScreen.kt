@@ -104,6 +104,7 @@ private const val HistoryProfileKey = "historyProfileBounds"
 @Composable
 fun FoodHistoryScreen(
     onBack: () -> Unit,
+    onOpenBackup: () -> Unit = {},
     vm: FoodHistoryViewModel = viewModel()
 ) {
     val ui by vm.ui.collectAsState()
@@ -229,6 +230,10 @@ fun FoodHistoryScreen(
                 vm.setHistoryCustomUserId("")
                 showIdDialog = false
                 scope.launch { snackbarHost.showSnackbar("Food history follows the saved login again") }
+            },
+            onBackupFirst = {
+                showIdDialog = false
+                onOpenBackup()
             },
             onDismiss = { showIdDialog = false }
         )
@@ -725,6 +730,7 @@ private fun HistoryIdDialog(
     haptic: (HapticType) -> Unit,
     onSave: (String) -> Unit,
     onUseSavedLogin: () -> Unit,
+    onBackupFirst: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var text by remember { mutableStateOf(current) }
@@ -761,6 +767,13 @@ private fun HistoryIdDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedButton(
+                    onClick = {
+                        haptic(HapticType.CLICK)
+                        onBackupFirst()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Back up first") }
             }
         },
         confirmButton = {
@@ -818,5 +831,3 @@ private fun EmptyHistory() {
         )
     }
 }
-
-

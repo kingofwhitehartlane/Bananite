@@ -46,8 +46,8 @@ import java.time.ZonedDateTime
  *
  * Two per-kind pieces of state live in [UserPrefs]:
  *  - mute: "muted until" epoch day (exclusive). A firing whose fire date is before it is swallowed.
- *  - remind-once: a one-day override that fires a switched-off on-the-day reminder exactly once,
- *    beating both the off switch and any mute for that date.
+ *  - remind-once: a one-day override that fires an on-the-day reminder exactly once, beating
+ *    the off switch, any mute and the weekend exclusion for that date.
  * The settings screen and the notification buttons write the same values, so they stay in sync.
  */
 object DailyReminders {
@@ -268,6 +268,9 @@ object DailyReminders {
 
     private suspend fun fireDaySlot(ctx: Context, p: UserPrefs, fireDate: LocalDate, kind: DailyReminderKind) {
         val once = p.dailyRemindOnce(kind).first() == fireDate.toEpochDay()
+        // One-shot: consumed before anything is posted, whatever the status turns out to be, so it
+        // can never wipe the next day's override set from this notification's button.
+        if (once) p.saveDailyRemindOnce(kind, 0)
         // A one-day override wins over the off switch AND any mute, for exactly this fire date.
         if (once || (p.isOn(kind) && !isMutedOn(p, kind, fireDate))) {
             deliver(
@@ -276,7 +279,6 @@ object DailyReminders {
                 bypassWeekend = once
             )
         }
-        if (once) p.saveDailyRemindOnce(kind, 0)   // one-shot: consumed, whatever the status was
     }
 
     private suspend fun deliver(
@@ -286,10 +288,10 @@ object DailyReminders {
         if (buy == null && reserved == null) return
         when (val status = BananiteApp.instance.foodHistory.reminderStatus(target)) {
             is ReminderDayStatus.Reserved -> if (reserved != null) {
-                show(ctx, reserved, fireDate, target, status.meals, offerRemind = dailyTwinWontFire(p, reserved))
+                show(ctx, reserved, fireDate, target, status.meals, followUp(p, reserved, fireDate))
             }
             ReminderDayStatus.NotReserved -> if (buy != null && !weekendSkipped(p, target, bypassWeekend)) {
-                show(ctx, buy, fireDate, target, emptyList(), offerRemind = dailyTwinWontFire(p, buy))
+                show(ctx, buy, fireDate, target, emptyList(), followUp(p, buy, fireDate))
             }
             ReminderDayStatus.NothingPending, ReminderDayStatus.NoData -> Unit
         }
@@ -298,10 +300,22 @@ object DailyReminders {
     private suspend fun weekendSkipped(p: UserPrefs, target: LocalDate, bypass: Boolean): Boolean =
         !bypass && p.excludeWeekend.first() && target.dayOfWeek in WEEKEND
 
-    /** True when the on-the-day twin of a night kind will not fire tomorrow (its setting is off). */
-    private suspend fun dailyTwinWontFire(p: UserPrefs, kind: DailyReminderKind): Boolean {
-        val twin = kind.dailyTwin ?: return false   // day kinds keep the mute button
-        return !p.isOn(twin)
+    /** The second button of a reminder, next to "Open app". */
+    private enum class FollowUp { MUTE, REMIND, NONE }
+
+    /**
+     * Depends on whether the on-the-day reminder of this type will fire tomorrow (tomorrow as
+     * seen from [fireDate]), either because it is switched on or through a pending override:
+     *  - it will                            -> "Don't remind tomorrow"
+     *  - it won't                           -> "Remind me tomorrow"
+     *  - buy food, and tomorrow is an excluded weekend day -> no button, there is nothing to offer
+     */
+    private suspend fun followUp(p: UserPrefs, kind: DailyReminderKind, fireDate: LocalDate): FollowUp {
+        val day = kind.dailyTwin ?: kind   // night kinds look at their twin, day kinds at themselves
+        val tomorrow = fireDate.plusDays(1)
+        if (p.dailyRemindOnce(day).first() == tomorrow.toEpochDay()) return FollowUp.MUTE
+        if (day.buy && weekendSkipped(p, tomorrow, bypass = false)) return FollowUp.NONE
+        return if (p.isOn(day) && !isMutedOn(p, day, tomorrow)) FollowUp.MUTE else FollowUp.REMIND
     }
 
     /** Drops mutes that no longer cover any future firing, so the settings screen stays tidy. */
@@ -340,13 +354,14 @@ object DailyReminders {
     }
 
     /**
-     * "Remind me tomorrow" on a night notification whose on-the-day twin is switched off: fires
-     * that twin once, tomorrow, ignoring the off setting for that day. [fireDate] is the night
-     * notification's fire date, exactly as for [handleMute]. The receiver re-arms afterwards,
-     * which is what sets the slot's alarm even though the setting is off.
+     * "Remind me tomorrow": fires the on-the-day reminder once, tomorrow, ignoring the off switch
+     * for that day. From a night notification that is its on-the-day twin; from an on-the-day
+     * notification it is the same reminder again. [fireDate] is the notification's fire date,
+     * exactly as for [handleMute]. The receiver re-arms afterwards, which is what sets the slot's
+     * alarm even though the setting is off.
      */
     suspend fun handleRemindOnce(ctx: Context, kind: DailyReminderKind, fireDate: LocalDate) {
-        val twin = kind.dailyTwin ?: return
+        val twin = kind.dailyTwin ?: kind
         val target = fireDate.plusDays(1)
         // Pressed after the twin's time on the target day: there is nothing left to remind about,
         // and storing it would only leave a stale "will fire today" line in settings.
@@ -374,7 +389,7 @@ object DailyReminders {
 
     private fun show(
         ctx: Context, kind: DailyReminderKind, fireDate: LocalDate, target: LocalDate,
-        meals: List<ReservedMeal>, offerRemind: Boolean
+        meals: List<ReservedMeal>, followUp: FollowUp
     ) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (!nm.areNotificationsEnabled()) return
@@ -407,11 +422,12 @@ object DailyReminders {
         openAppIntent(ctx, REQ_OPEN_BASE + kind.ordinal)?.let { launch ->
             builder.setContentIntent(launch).addAction(0, "Open app", launch)
         }
-        // Night notification whose twin is off: offer a one-day override instead of a mute.
-        if (offerRemind) {
-            builder.addAction(0, "Remind me tomorrow", buttonIntent(ctx, kind, fireDate, ACTION_REMIND_ONCE, REQ_REMIND_BASE))
-        } else {
-            builder.addAction(0, "Don't remind tomorrow", buttonIntent(ctx, kind, fireDate, ACTION_MUTE, REQ_MUTE_BASE))
+        when (followUp) {
+            FollowUp.REMIND ->
+                builder.addAction(0, "Remind me tomorrow", buttonIntent(ctx, kind, fireDate, ACTION_REMIND_ONCE, REQ_REMIND_BASE))
+            FollowUp.MUTE ->
+                builder.addAction(0, "Don't remind tomorrow", buttonIntent(ctx, kind, fireDate, ACTION_MUTE, REQ_MUTE_BASE))
+            FollowUp.NONE -> Unit
         }
         nm.notify(NOTIF_ID_BASE + kind.ordinal, builder.build())
     }

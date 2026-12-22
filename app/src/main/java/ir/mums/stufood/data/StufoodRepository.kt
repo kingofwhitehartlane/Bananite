@@ -1,6 +1,7 @@
 package ir.mums.stufood.data
 
 import android.content.Context
+import android.util.Log
 import ir.mums.stufood.data.auth.AuthApi
 import ir.mums.stufood.data.auth.LoginPageData
 import ir.mums.stufood.data.auth.LoginResult
@@ -8,13 +9,21 @@ import ir.mums.stufood.data.buyfood.BuyFoodApi
 import ir.mums.stufood.data.buyfood.BuyFoodPage
 import ir.mums.stufood.data.buyfood.ExchangeableFood
 import ir.mums.stufood.data.legacy.LegacyReservationApi
+import ir.mums.stufood.data.net.StufoodEndpoints
 import ir.mums.stufood.data.net.StufoodHttp
 import ir.mums.stufood.data.reservation.DayFoodsResult
 import ir.mums.stufood.data.reservation.NewDayFoodsLookup
 import ir.mums.stufood.data.reservation.NewReservationApi
 import ir.mums.stufood.data.session.StufoodSession
 import ir.mums.stufood.util.JalaliDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Entry point to everything stufood.mums.ac.ir.
@@ -36,8 +45,11 @@ class StufoodRepository(
     cookieJar: InMemoryCookieJar,
     context: Context
 ) {
-    private val http = StufoodHttp(cookieJar, context)
+    private val suspicions = Channel<Unit>(Channel.CONFLATED)
+    private val http = StufoodHttp(cookieJar, context) { suspicions.trySend(Unit) }
     private val session = StufoodSession(cookieJar)
+    private val jar = cookieJar
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val auth = AuthApi(http, session)
     private val buyFood = BuyFoodApi(http)
@@ -50,6 +62,11 @@ class StufoodRepository(
 
     private val dayFoods = NewDayFoodsLookup(reservation)
 
+    init {
+        SessionSignals.listener = { requestSessionCheck() }
+        scope.launch { for (ignored in suspicions) verifySession() }
+    }
+
     // ---- session ----
 
     val studentName: StateFlow<String?> get() = session.studentName
@@ -57,6 +74,28 @@ class StufoodRepository(
 
     fun isLoggedIn(): Boolean = session.isLoggedIn()
     fun clearSession() = session.clear()
+
+    val sessionExpired: StateFlow<Boolean> get() = session.expired
+    fun acknowledgeSessionExpired() = session.acknowledgeExpired()
+
+    /** Asks for a session check in the background (app resumed, a reply looked wrong, ...). */
+    fun requestSessionCheck() {
+        suspicions.trySend(Unit)
+    }
+
+    private suspend fun verifySession() {
+        if (!session.isAuthenticated) return
+        val epoch = session.sessionEpoch.value
+        val gone = try {
+            !jar.hasSessionFor(StufoodEndpoints.HOST) || auth.isSessionGone()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("StufoodRepo", "Session check failed", e)   // offline etc.: stay logged in
+            false
+        }
+        if (gone) session.expire(epoch)
+    }
 
     // ---- auth ----
 
@@ -72,6 +111,9 @@ class StufoodRepository(
         buyFood.searchBuyFood(current, date, mealValue)
     suspend fun receiveFood(current: BuyFoodPage, row: ExchangeableFood): BuyFoodPage? =
         buyFood.receiveFood(current, row)
+
+    /** The credit balance, read from the reservation page. Null if the page doesn't show it. */
+    suspend fun fetchCredit(): String? = withContext(Dispatchers.IO) { reservation.fetchShell().creditToman }
 
     // ---- menu lookup used by the buy-food auto search (reads the NEW reservation menu) ----
 

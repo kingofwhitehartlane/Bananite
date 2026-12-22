@@ -19,4 +19,8 @@ internal object StufoodEndpoints {
     const val NEW_RESERVATION = "$BASE/WebForm/NewReserveFood.aspx"
 
     const val BUY_FOOD = "$BASE/WebForm/Student/BuyFood.aspx"
+
+    /** True if [path] is the login page (or its AJAX method). */
+    fun isLoginPath(path: String): Boolean =
+        path == "/" || path.startsWith("/Default.aspx", ignoreCase = true)
 }
