@@ -73,6 +73,7 @@ object LowCreditReminder {
     suspend fun check(ctx: Context) {
         val app = BananiteApp.instance
         if (!app.userPrefs.lowCreditEnabled.first()) return
+        if (app.userPrefs.muteAll.first()) return
         val credit = app.foodHistory.storedCredit() ?: return
         if (LowCredit.isLow(credit)) show(ctx, credit) else dismiss(ctx)
     }

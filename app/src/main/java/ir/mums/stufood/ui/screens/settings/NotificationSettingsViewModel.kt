@@ -14,10 +14,41 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
+/** Units of the "Mute reminders" control, with the longest mute each one offers. */
+enum class MuteUnit(val label: String, val singular: String, val max: Int) {
+    DAYS("Days", "day", 6),
+    WEEKS("Weeks", "week", 4),
+    MONTHS("Months", "month", 3)
+}
+
 /** State + actions for Settings > Notifications. New notification sections go here. */
 class NotificationSettingsViewModel(
     private val prefs: UserPrefs = BananiteApp.instance.userPrefs
 ) : ViewModel() {
+
+    // ---- Mute ----
+    val muteAll: StateFlow<Boolean> =
+        prefs.muteAll.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val remindersMutedUntil: StateFlow<Long> =
+        prefs.remindersMutedUntil.stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
+    val disableAllAnimations: StateFlow<Boolean> =
+        prefs.disableAllAnimations.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setMuteAll(on: Boolean) { viewModelScope.launch { prefs.saveMuteAll(on) } }
+
+    /** [amount] 0 = unmute. Counted from now, in [unit]s. */
+    fun muteReminders(amount: Int, unit: MuteUnit) {
+        viewModelScope.launch {
+            val n = amount.coerceIn(0, unit.max).toLong()
+            val now = DailyReminders.now()
+            val until = when (unit) {
+                MuteUnit.DAYS -> now.plusDays(n)
+                MuteUnit.WEEKS -> now.plusWeeks(n)
+                MuteUnit.MONTHS -> now.plusMonths(n)
+            }
+            prefs.saveRemindersMutedUntil(if (n == 0L) 0L else until.toInstant().toEpochMilli())
+        }
+    }
 
     // ---- Buy food ----
     val runInBackground: StateFlow<Boolean> =

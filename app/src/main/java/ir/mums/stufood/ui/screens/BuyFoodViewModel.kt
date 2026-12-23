@@ -185,6 +185,8 @@ class BuyFoodViewModel(
     val liveNotifications: StateFlow<Boolean> =
         prefs.liveNotifications.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     /** Settings > Notifications > "Food found sound". Default ON (same as before). Mutes only that sound. */
+    val muteAll: StateFlow<Boolean> =
+        prefs.muteAll.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val foodFoundSound: StateFlow<Boolean> =
         prefs.foodFoundSound.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     /** true until DataStore says otherwise, so the first-time popup can't flash by mistake. */
@@ -492,7 +494,7 @@ class BuyFoodViewModel(
         //   Run in the background  -> foreground service + wake lock (+ a small ongoing notification)
         //   Live notifications     -> progress/Now Bar style ongoing notification (only where supported)
         // The loop itself always runs below, in this ViewModel.
-        val liveOn = live && LiveSupport.status().supported
+        val liveOn = live && LiveSupport.status().supported && !muteAll.value
         val mealLabel = page.mealOptions.firstOrNull { it.second == s.meal }?.first.orEmpty()
         AutoSearchBridge.begin(
             dateLabel = s.date,

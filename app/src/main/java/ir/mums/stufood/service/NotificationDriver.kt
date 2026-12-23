@@ -2,6 +2,7 @@ package ir.mums.stufood.service
 
 import android.app.NotificationManager
 import android.content.Context
+import ir.mums.stufood.BananiteApp
 import ir.mums.stufood.service.AutoSearchBridge.Phase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,10 +22,14 @@ internal object NotificationDriver {
      */
     suspend fun drive(ctx: Context, hosted: Boolean, showOngoing: Boolean = true) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
+        // "Mute all": no result notification. The foreground service still has to keep its
+        // (silent) running notification, because Android requires one.
+        val muted = BananiteApp.instance.userPrefs.muteAll.first()
+        val drawOngoing = showOngoing && (hosted || !muted)
         coroutineScope {
             // Repaint once a second: moves the progress bar and the "next check in" text.
             val heartbeat = launch {
-                while (showOngoing) {
+                while (drawOngoing) {
                     delay(1_000)
                     val s = AutoSearchBridge.snapshot.value
                     if (s.phase.isOngoing) nm.notify(LiveNotifications.LIVE_ID, LiveNotifications.buildLive(ctx, s, hosted))
@@ -38,11 +43,11 @@ internal object NotificationDriver {
                 when {
                     s.phase == Phase.IDLE -> true
                     s.phase.isTerminal -> {
-                        nm.notify(LiveNotifications.RESULT_ID, LiveNotifications.buildResult(ctx, s))
+                        if (!muted) nm.notify(LiveNotifications.RESULT_ID, LiveNotifications.buildResult(ctx, s))
                         true
                     }
                     else -> {
-                        if (showOngoing && s.phase == Phase.BUYING) {
+                        if (drawOngoing && s.phase == Phase.BUYING) {
                             nm.notify(LiveNotifications.LIVE_ID, LiveNotifications.buildLive(ctx, s, hosted))
                         }
                         false

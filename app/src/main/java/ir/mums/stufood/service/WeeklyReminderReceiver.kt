@@ -27,7 +27,9 @@ class WeeklyReminderReceiver : BroadcastReceiver() {
                             val now = System.currentTimeMillis()
                             val mutedUntil = prefs.weekReminderMutedUntil.first()
 
-                            if (mutedUntil > now) {
+                            if (prefs.remindersSilenced(now)) {
+                                // "Mute all" / "Mute reminders" is on.
+                            } else if (mutedUntil > now) {
                                 // Still muted: swallow this firing and keep the mute.
                             } else {
                                 // Clear stale/expired mute, if any.

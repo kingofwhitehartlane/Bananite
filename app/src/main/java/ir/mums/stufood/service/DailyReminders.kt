@@ -236,6 +236,8 @@ object DailyReminders {
         val fireDate = Instant.ofEpochMilli(triggerMillis).atZone(TEHRAN).toLocalDate()
         clearExpiredMutes(p, fireDate)
         clearExpiredOverrides(p, fireDate)
+        // "Mute all" and "Mute reminders" beat everything, including a one-day override.
+        if (p.remindersSilenced(triggerMillis)) return
         when (slot) {
             ReminderSlot.NIGHT -> {
                 fireNight(ctx, p, fireDate)

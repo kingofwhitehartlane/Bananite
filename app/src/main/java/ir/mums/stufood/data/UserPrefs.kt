@@ -86,7 +86,7 @@ class UserPrefs(private val context: Context) {
                 FOOD_FOUND_SOUND, WEEK_REMINDER_ENABLED, WEEK_REMINDER_DAY, WEEK_REMINDER_HOUR,
                 WEEK_REMINDER_MINUTE, NIGHT_REMINDER_ENABLED, NIGHT_REMINDER_BUY, NIGHT_REMINDER_RESERVED,
                 DAY_REMINDER_ENABLED, DAY_REMINDER_BUY, DAY_REMINDER_RESERVED, EXCLUDE_WEEKEND,
-                AHEAD_REMINDER_ENABLED, LOW_CREDIT_ENABLED
+                AHEAD_REMINDER_ENABLED, LOW_CREDIT_ENABLED, MUTE_ALL
             ).associateBy { it.name }
         }
 
@@ -152,6 +152,10 @@ class UserPrefs(private val context: Context) {
         // Notifications -> "Reserve ahead" reminder (2 days before an unreserved day). Default OFF.
         private val AHEAD_REMINDER_ENABLED = booleanPreferencesKey("ahead_reminder_enabled")
 
+        // Notifications -> Mute all, and the timed "Mute reminders" (epoch ms, absent = not muted).
+        private val MUTE_ALL = booleanPreferencesKey("mute_all_notifications")
+        private val REMINDERS_MUTED_UNTIL = longPreferencesKey("all_reminders_muted_until")
+
         // Notifications -> Low credit. Default ON.
         private val LOW_CREDIT_ENABLED = booleanPreferencesKey("low_credit_enabled")
 
@@ -215,6 +219,24 @@ class UserPrefs(private val context: Context) {
 
     /** Play the phone's notification sound when a new food shows up (default ON, like before). */
     val foodFoundSound: Flow<Boolean> = context.uiDataStore.data.map { it.safe(FOOD_FOUND_SOUND) ?: true }
+
+    /** Silences every notification the app sends, and the food-found sound (default OFF). */
+    val muteAll: Flow<Boolean> = context.uiDataStore.data.map { it.safe(MUTE_ALL) ?: false }
+    /** Weekly, daily and reserve-ahead reminders are muted until this epoch ms. 0 = not muted. */
+    val remindersMutedUntil: Flow<Long> =
+        context.uiDataStore.data.map { it.safe(REMINDERS_MUTED_UNTIL) ?: 0L }
+
+    /** True if a reminder due at [atMillis] must stay quiet. */
+    suspend fun remindersSilenced(atMillis: Long): Boolean =
+        muteAll.first() || atMillis < remindersMutedUntil.first()
+
+    suspend fun saveMuteAll(on: Boolean) { context.uiDataStore.edit { it[MUTE_ALL] = on } }
+    suspend fun saveRemindersMutedUntil(millis: Long) {
+        context.uiDataStore.edit {
+            if (millis > 0) it[REMINDERS_MUTED_UNTIL] = millis
+            else it.remove(REMINDERS_MUTED_UNTIL)
+        }
+    }
 
     /** Weekly "reserve the whole week" reminder (default ON). */
     val weekReminderEnabled: Flow<Boolean> = context.uiDataStore.data.map { it.safe(WEEK_REMINDER_ENABLED) ?: true }
@@ -423,6 +445,8 @@ class UserPrefs(private val context: Context) {
             prefs.remove(WEEK_REMINDER_SKIP_NEXT)
             prefs.remove(WEEK_REMINDER_MUTED_UNTIL)
             prefs.remove(LOW_CREDIT_ENABLED)
+            prefs.remove(MUTE_ALL)
+            prefs.remove(REMINDERS_MUTED_UNTIL)
             DAILY_REMINDER_KEYS.forEach { prefs.remove(it) }
             // Intentionally NOT removing HAPTIC_ENABLED so the master switch remains accessible
         }
@@ -463,6 +487,8 @@ class UserPrefs(private val context: Context) {
             prefs.remove(WEEK_REMINDER_SKIP_NEXT)
             prefs.remove(WEEK_REMINDER_MUTED_UNTIL)
             prefs.remove(LOW_CREDIT_ENABLED)
+            prefs.remove(MUTE_ALL)
+            prefs.remove(REMINDERS_MUTED_UNTIL)
             DAILY_REMINDER_KEYS.forEach { prefs.remove(it) }
         }
     }
@@ -516,7 +542,8 @@ class UserPrefs(private val context: Context) {
      */
     val notificationSettingsAreDefault: Flow<Boolean> = context.uiDataStore.data.map { p ->
         val today = DailyReminders.now().toLocalDate()
-        p.isAt(LOW_CREDIT_ENABLED, true) &&
+        p.isAt(LOW_CREDIT_ENABLED, true) && p.isAt(MUTE_ALL, false) &&
+            (p.safe(REMINDERS_MUTED_UNTIL) ?: 0L) <= System.currentTimeMillis() &&
         p.isAt(RUN_IN_BACKGROUND, false) && p.isAt(LIVE_NOTIFICATIONS, false) &&
             p.isAt(FOOD_FOUND_SOUND, true) &&
             p.isAt(WEEK_REMINDER_ENABLED, true) &&

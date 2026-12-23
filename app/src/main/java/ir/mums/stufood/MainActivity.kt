@@ -173,7 +173,11 @@ private fun App() {
                     }
                 )
                 Screen.ThemeSettings -> ThemeSettingsScreen(onBack = { currentScreen = Screen.Settings })
-                Screen.NotificationSettings -> NotificationSettingsScreen(onBack = { currentScreen = notificationOrigin })
+                Screen.NotificationSettings -> NotificationSettingsScreen(
+                    onBack = { currentScreen = notificationOrigin },
+                    // Coming from the Buy Food popup: jump down to the Buy food options.
+                    scrollToBuyFood = notificationOrigin == Screen.BuyFood
+                )
                 Screen.AnimationSettings -> AnimationSettingsScreen(onBack = { currentScreen = Screen.Settings })
                 Screen.ReleasesSettings -> ReleasesSettingsScreen(onBack = { currentScreen = Screen.Settings })
                 Screen.DataManagement -> DataManagementScreen(
