@@ -412,7 +412,7 @@ object DailyReminders {
         else text.lineSequence().firstOrNull { it.isNotBlank() } ?: text
 
         val builder = NotificationCompat.Builder(ctx, if (kind.night) CH_NIGHT else CH_DAY)
-            .setSmallIcon(if (kind.buy) R.drawable.ic_stat_cart else R.drawable.ic_stat_check)
+            .setSmallIcon(R.drawable.ic_stat_bananite)
             .setContentTitle(title)
             .setContentText(collapsed)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
@@ -441,7 +441,7 @@ object DailyReminders {
         val label = dayLabel(target)
         val text = "You haven't reserved food for $label yet. Remember to reserve it."
         val builder = NotificationCompat.Builder(ctx, CH_AHEAD)
-            .setSmallIcon(R.drawable.ic_stat_bell)
+            .setSmallIcon(R.drawable.ic_stat_bananite)
             .setContentTitle("No food reserved for $label")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))

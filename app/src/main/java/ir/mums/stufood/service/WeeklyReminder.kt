@@ -97,7 +97,7 @@ object WeeklyReminder {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val n = NotificationCompat.Builder(ctx, CH_WEEK)
-            .setSmallIcon(R.drawable.ic_stat_bell)
+            .setSmallIcon(R.drawable.ic_stat_bananite)
             .setContentTitle("Reserve your week")
             .setContentText("Don't forget to reserve food for the whole week.")
             .setStyle(NotificationCompat.BigTextStyle().bigText("Don't forget to reserve food for the whole week."))

@@ -131,7 +131,7 @@ object LiveNotifications {
         ).joinToString(" · ")
 
         val b = NotificationCompat.Builder(ctx, CH_LIVE)
-            .setSmallIcon(iconFor(s.phase))
+            .setSmallIcon(R.drawable.ic_stat_bananite)
             .setLargeIcon(badge(ctx, s.phase))
             .setContentTitle(title)
             .setContentText(text)
@@ -285,7 +285,7 @@ object LiveNotifications {
 
         val summary = listOfNotNull(headline, price).joinToString(" · ")
         val b = NotificationCompat.Builder(ctx, CH_RESULT)
-            .setSmallIcon(iconFor(s.phase))
+            .setSmallIcon(R.drawable.ic_stat_bananite)
             .setContentTitle(title)
             .setContentText(summary)
             .setSubText(sub(s).ifBlank { null })

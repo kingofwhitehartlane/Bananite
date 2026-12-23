@@ -89,7 +89,7 @@ object LowCreditReminder {
         )
         val text = "Your credit is $credit. Top it up on the Stufood website."
         val builder = NotificationCompat.Builder(ctx, CH_CREDIT)
-            .setSmallIcon(R.drawable.ic_stat_bell)
+            .setSmallIcon(R.drawable.ic_stat_bananite)
             .setContentTitle("Low credit: $credit")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
