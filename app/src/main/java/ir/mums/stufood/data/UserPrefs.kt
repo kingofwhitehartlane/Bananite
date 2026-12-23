@@ -86,7 +86,7 @@ class UserPrefs(private val context: Context) {
                 FOOD_FOUND_SOUND, WEEK_REMINDER_ENABLED, WEEK_REMINDER_DAY, WEEK_REMINDER_HOUR,
                 WEEK_REMINDER_MINUTE, NIGHT_REMINDER_ENABLED, NIGHT_REMINDER_BUY, NIGHT_REMINDER_RESERVED,
                 DAY_REMINDER_ENABLED, DAY_REMINDER_BUY, DAY_REMINDER_RESERVED, EXCLUDE_WEEKEND,
-                AHEAD_REMINDER_ENABLED
+                AHEAD_REMINDER_ENABLED, LOW_CREDIT_ENABLED
             ).associateBy { it.name }
         }
 
@@ -151,6 +151,9 @@ class UserPrefs(private val context: Context) {
 
         // Notifications -> "Reserve ahead" reminder (2 days before an unreserved day). Default OFF.
         private val AHEAD_REMINDER_ENABLED = booleanPreferencesKey("ahead_reminder_enabled")
+
+        // Notifications -> Low credit. Default ON.
+        private val LOW_CREDIT_ENABLED = booleanPreferencesKey("low_credit_enabled")
 
         /** "Muted until" per reminder kind: an epoch day (exclusive). Absent = not muted. */
         private fun muteKey(kind: DailyReminderKind) = longPreferencesKey("daily_mute_until_${kind.id}")
@@ -239,6 +242,9 @@ class UserPrefs(private val context: Context) {
 
     /** "Reserve ahead" reminder: 2 days before a day with no reservation (default OFF). */
     val aheadReminderEnabled: Flow<Boolean> = context.uiDataStore.data.map { it.safe(AHEAD_REMINDER_ENABLED) ?: false }
+
+    /** Low-credit notification (default ON). */
+    val lowCreditEnabled: Flow<Boolean> = context.uiDataStore.data.map { it.safe(LOW_CREDIT_ENABLED) ?: true }
 
     /** Epoch day the kind is muted until (exclusive); 0 = not muted. */
     fun dailyMutedUntil(kind: DailyReminderKind): Flow<Long> =
@@ -362,6 +368,7 @@ class UserPrefs(private val context: Context) {
             if (on) p.remove(remindOnceKey(DailyReminderKind.DAY_RESERVED))
         }
     }
+    suspend fun saveLowCreditEnabled(on: Boolean) { context.uiDataStore.edit { it[LOW_CREDIT_ENABLED] = on } }
     suspend fun saveExcludeWeekend(on: Boolean) { context.uiDataStore.edit { it[EXCLUDE_WEEKEND] = on } }
     suspend fun saveAheadReminderEnabled(on: Boolean) { context.uiDataStore.edit { it[AHEAD_REMINDER_ENABLED] = on } }
 
@@ -415,6 +422,7 @@ class UserPrefs(private val context: Context) {
             prefs.remove(WEEK_REMINDER_MINUTE)
             prefs.remove(WEEK_REMINDER_SKIP_NEXT)
             prefs.remove(WEEK_REMINDER_MUTED_UNTIL)
+            prefs.remove(LOW_CREDIT_ENABLED)
             DAILY_REMINDER_KEYS.forEach { prefs.remove(it) }
             // Intentionally NOT removing HAPTIC_ENABLED so the master switch remains accessible
         }
@@ -454,6 +462,7 @@ class UserPrefs(private val context: Context) {
             prefs.remove(WEEK_REMINDER_MINUTE)
             prefs.remove(WEEK_REMINDER_SKIP_NEXT)
             prefs.remove(WEEK_REMINDER_MUTED_UNTIL)
+            prefs.remove(LOW_CREDIT_ENABLED)
             DAILY_REMINDER_KEYS.forEach { prefs.remove(it) }
         }
     }
@@ -507,6 +516,7 @@ class UserPrefs(private val context: Context) {
      */
     val notificationSettingsAreDefault: Flow<Boolean> = context.uiDataStore.data.map { p ->
         val today = DailyReminders.now().toLocalDate()
+        p.isAt(LOW_CREDIT_ENABLED, true) &&
         p.isAt(RUN_IN_BACKGROUND, false) && p.isAt(LIVE_NOTIFICATIONS, false) &&
             p.isAt(FOOD_FOUND_SOUND, true) &&
             p.isAt(WEEK_REMINDER_ENABLED, true) &&

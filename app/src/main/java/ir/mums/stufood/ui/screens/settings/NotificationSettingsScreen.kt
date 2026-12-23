@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.NightsStay
@@ -91,6 +92,7 @@ fun NotificationSettingsScreen(
     val weekHour by vm.weekReminderHour.collectAsState()
     val weekMinute by vm.weekReminderMinute.collectAsState()
     val weekMutedUntil by vm.weekReminderMutedUntil.collectAsState()
+    val lowCreditOn by vm.lowCreditEnabled.collectAsState()
     var showWeekPicker by remember { mutableStateOf(false) }
     val hapticEnabled by vm.hapticFeedbackEnabled.collectAsState()
     val haptic = rememberHapticFeedback(enabled = hapticEnabled)
@@ -317,6 +319,37 @@ fun NotificationSettingsScreen(
                         modifier = Modifier.padding(start = 48.dp, bottom = 8.dp)
                     ) {
                         Text("Unmute now")
+                    }
+                }
+            }
+
+            // ---- Section: Credit ----
+            Text(
+                "Credit",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp)
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                ToggleRow(
+                    icon = Icons.Default.CreditCard,
+                    title = "Low credit alert",
+                    subtitle = "When your credit is 50,000T or below: after it reloads, and weekly, " +
+                        "one hour before the reservation reminder time.",
+                    checked = lowCreditOn,
+                    onCheckedChange = { on ->
+                        haptic(HapticType.TICK)
+                        vm.setLowCreditEnabled(on)
+                        if (on) setup.run(background = false, live = false)
+                    }
+                )
+                if (lowCreditOn && !setup.notificationsGranted) {
+                    StatusLine("Notification permission is off, so the alert can't show.", "Allow") {
+                        setup.run(background = false, live = false)
                     }
                 }
             }

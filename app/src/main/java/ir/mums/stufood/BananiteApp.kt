@@ -6,6 +6,7 @@ import ir.mums.stufood.data.StufoodRepository
 import ir.mums.stufood.data.UserPrefs
 import ir.mums.stufood.data.history.FoodHistoryStore
 import ir.mums.stufood.service.DailyReminders
+import ir.mums.stufood.service.LowCreditReminder
 import ir.mums.stufood.service.WeeklyReminder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +48,21 @@ class BananiteApp : Application() {
                 .distinctUntilChanged()
                 .collect { (enabled, day, hour, minute) ->
                     WeeklyReminder.apply(this@BananiteApp, enabled as Boolean, day as Int, hour as Int, minute as Int)
+                }
+        }
+
+        // The low-credit check runs one hour before the weekly slot, even if that reminder is off.
+        LowCreditReminder.ensureChannel(this)
+        appScope.launch {
+            combine(
+                userPrefs.lowCreditEnabled,
+                userPrefs.weekReminderDay,
+                userPrefs.weekReminderHour,
+                userPrefs.weekReminderMinute
+            ) { enabled, day, hour, minute -> listOf(enabled, day, hour, minute) }
+                .distinctUntilChanged()
+                .collect { (enabled, day, hour, minute) ->
+                    LowCreditReminder.apply(this@BananiteApp, enabled as Boolean, day as Int, hour as Int, minute as Int)
                 }
         }
 

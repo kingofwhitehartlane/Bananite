@@ -41,6 +41,10 @@ class NotificationSettingsViewModel(
     val weekReminderMutedUntil: StateFlow<Long> =
         prefs.weekReminderMutedUntil.stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
 
+    val lowCreditEnabled: StateFlow<Boolean> =
+        prefs.lowCreditEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+    fun setLowCreditEnabled(on: Boolean) { viewModelScope.launch { prefs.saveLowCreditEnabled(on) } }
+
     // ---- Daily reminders (night before / on the day) ----
     val nightReminderEnabled: StateFlow<Boolean> =
         prefs.nightReminderEnabled.stateIn(viewModelScope, SharingStarted.Eagerly, true)

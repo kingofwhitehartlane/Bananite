@@ -280,6 +280,7 @@ class BuyFoodViewModel(
         creditJob = viewModelScope.launch {
             try {
                 val credit = repo.fetchCredit()
+                BananiteApp.instance.foodHistory.recordCredit(null, credit)
                 _state.update { it.copy(credit = credit ?: it.credit, creditLoading = false) }
             } catch (e: CancellationException) {
                 throw e

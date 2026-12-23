@@ -78,6 +78,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Button
+import ir.mums.stufood.ui.theme.LowCreditRed
+import ir.mums.stufood.ui.theme.OnLowCreditRed
+import ir.mums.stufood.util.LowCredit
 
 private val CreditCollapseRange = 76.dp
 
@@ -269,6 +272,9 @@ fun NewReservationScreen(
     }
 
     val currentCredit = state.credit
+    val lowCredit = LowCredit.isLow(currentCredit)
+    val creditContainer = if (lowCredit) LowCreditRed else MaterialTheme.colorScheme.primaryContainer
+    val creditContent = if (lowCredit) OnLowCreditRed else MaterialTheme.colorScheme.onPrimaryContainer
 
     SharedTransitionLayout {
     Scaffold(
@@ -301,12 +307,12 @@ fun NewReservationScreen(
                                         )
                                         .padding(end = 12.dp),
                                     shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer
+                                    color = creditContainer
                                 ) {
                                     Text(
                                         text = credit,
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        color = creditContent,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }
@@ -318,12 +324,12 @@ fun NewReservationScreen(
                                     .alpha(collapseFraction)
                                     .padding(end = 12.dp),
                                 shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer
+                                color = creditContainer
                             ) {
                                 Text(
                                     text = credit,
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    color = creditContent,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
@@ -411,7 +417,7 @@ fun NewReservationScreen(
                                                 rememberSharedContentState(key = "creditBalanceBounds"),
                                                 animatedVisibilityScope = this@AnimatedVisibility
                                             ),
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                                        colors = CardDefaults.cardColors(containerColor = creditContainer)
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth().padding(18.dp),
@@ -421,12 +427,12 @@ fun NewReservationScreen(
                                             Text(
                                                 "Credit Balance",
                                                 style = MaterialTheme.typography.titleMedium,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                color = creditContent
                                             )
                                             Text(
                                                 credit,
                                                 style = MaterialTheme.typography.headlineSmall,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                color = creditContent
                                             )
                                         }
                                     }
@@ -446,7 +452,7 @@ fun NewReservationScreen(
                                         .fillMaxWidth()
                                         .wrapContentHeight(unbounded = true, align = Alignment.Top)
                                         .alpha(1f - collapseFraction),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                                    colors = CardDefaults.cardColors(containerColor = creditContainer)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(18.dp),
@@ -456,7 +462,7 @@ fun NewReservationScreen(
                                         Text(
                                             "Credit Balance",
                                             style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            color = creditContent
                                         )
                                         AnimatedContent(
                                             targetState = credit,
@@ -469,7 +475,7 @@ fun NewReservationScreen(
                                             Text(
                                                 c,
                                                 style = MaterialTheme.typography.headlineSmall,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                color = creditContent
                                             )
                                         }
                                     }
@@ -503,5 +509,3 @@ fun NewReservationScreen(
     }
     }
 }
-
-

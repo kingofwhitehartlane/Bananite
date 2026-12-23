@@ -58,9 +58,12 @@ class WeeklyReminderReceiver : BroadcastReceiver() {
                         WeeklyReminder.dismiss(app)
                     }
 
+                    LowCreditReminder.ACTION_FIRE -> LowCreditReminder.check(app)
+
                     // BOOT_COMPLETED / MY_PACKAGE_REPLACED: nothing to do except re-arm below.
                 }
                 WeeklyReminder.reschedule(app)
+                LowCreditReminder.reschedule(app)
             } finally {
                 pending.finish()
             }

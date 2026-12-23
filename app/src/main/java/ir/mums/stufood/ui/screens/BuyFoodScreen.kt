@@ -58,6 +58,9 @@ import ir.mums.stufood.ui.components.PickerFieldHeight
 import ir.mums.stufood.ui.components.LoadingDots
 import ir.mums.stufood.ui.components.MultiScriptText
 import ir.mums.stufood.ui.components.rememberHapticFeedback
+import ir.mums.stufood.ui.theme.LowCreditRed
+import ir.mums.stufood.ui.theme.OnLowCreditRed
+import ir.mums.stufood.util.LowCredit
 
 // Kept so a playing ringtone isn't garbage-collected (which can cut the sound short).
 private var activeRingtone: Ringtone? = null
@@ -97,20 +100,22 @@ private var setupPromptSnoozed = false
 @Composable
 private fun CreditPill(credit: String?, loading: Boolean) {
     if (credit == null && !loading) return
+    val low = LowCredit.isLow(credit)
+    val content = if (low) OnLowCreditRed else MaterialTheme.colorScheme.onPrimaryContainer
     Surface(
         modifier = Modifier.padding(end = 12.dp),
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.primaryContainer
+        color = if (low) LowCreditRed else MaterialTheme.colorScheme.primaryContainer
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).height(20.dp),
             contentAlignment = Alignment.Center
         ) {
-            if (loading) LoadingDots(dotSize = 5.dp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            if (loading) LoadingDots(dotSize = 5.dp, color = content)
             else Text(
                 text = credit.orEmpty(),
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
+                color = content
             )
         }
     }

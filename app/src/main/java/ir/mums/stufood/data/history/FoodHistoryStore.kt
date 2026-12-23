@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.os.Process
 import android.util.Log
 import ir.mums.stufood.data.UserPrefs
+import ir.mums.stufood.service.LowCreditReminder
 import ir.mums.stufood.util.FoodMatcher
 import ir.mums.stufood.util.JalaliCalendar
 import ir.mums.stufood.util.normalizePersianDigits
@@ -168,6 +169,41 @@ class FoodHistoryStore(
                 Log.w(TAG, "Couldn't save the reservation menu to the food history", t)
             }
         }
+    }
+
+    /**
+     * Saves a balance that was just fetched from the site, then runs the low-credit check.
+     * This is the only live writer of the credit column, so a screen holding an older balance
+     * can't overwrite a newer one. It leaves `updated_at` alone: a fresh balance says nothing
+     * about how fresh the saved meals are, which is what the daily reminders read it for.
+     */
+    fun recordCredit(studentLabel: String?, credit: String?) {
+        if (credit.isNullOrBlank()) return
+        scope.launch {
+            try {
+                val userId = resolveTarget(parseStudentLabel(studentLabel).number) ?: return@launch
+                val db = helper.writableDatabase
+                val values = ContentValues().apply { put("credit", credit) }
+                if (db.update(HistoryTables.USERS, values, "user_id = ?", arrayOf(userId)) == 0) {
+                    values.put("user_id", userId)
+                    values.put("updated_at", 0L)
+                    db.insertWithOnConflict(HistoryTables.USERS, null, values, SQLiteDatabase.CONFLICT_IGNORE)
+                }
+                bump()
+                LowCreditReminder.check(appContext)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w(TAG, "Couldn't save the credit", t)
+            }
+        }
+    }
+
+    /** The tracked student's saved credit, or null if there is none. */
+    suspend fun storedCredit(): String? = withContext(Dispatchers.IO) {
+        val userId = trackedUserId.first()
+        if (userId.isEmpty()) null
+        else queryUser(helper.readableDatabase, "user_id = ? COLLATE NOCASE", arrayOf(userId))?.credit
     }
 
     /**

@@ -141,6 +141,7 @@ class NewReservationViewModel(
         loadJob = viewModelScope.launch {
             try {
                 val shell = api.fetchShell()
+                history.recordCredit(shell.studentLabel, shell.creditToman)
                 val mealId = pickMeal(shell.meals, _state.value.mealId)
                 rememberedMeal = mealId
                 _state.update {
@@ -317,7 +318,7 @@ class NewReservationViewModel(
                 val days = s.days.mapNotNull { ui -> historyDay(ui, summaryByDate[historyDateKey(ui.day.date)]) }
                 history.recordWeek(
                     HistorySnapshot(
-                        studentLabel = s.student, credit = s.credit,
+                        studentLabel = s.student, credit = null,
                         mealId = s.mealId, mealName = mealName, days = days
                     )
                 )
@@ -329,12 +330,12 @@ class NewReservationViewModel(
         }
     }
 
-    /** Just the student's name and credit (e.g. after a purchase changed the credit). */
+    /** Just the student's name. The credit is saved by recordCredit, only when freshly fetched. */
     private fun saveProfileToHistory() {
         val s = _state.value
         if (s.student == null && s.credit == null) return
         history.recordWeek(
-            HistorySnapshot(studentLabel = s.student, credit = s.credit, mealId = 0, mealName = "", days = emptyList())
+            HistorySnapshot(studentLabel = s.student, credit = null, mealId = 0, mealName = "", days = emptyList())
         )
     }
 
@@ -562,6 +563,7 @@ class NewReservationViewModel(
             try {
                 val shell = api.fetchShell()
                 _state.update { it.copy(credit = shell.creditToman ?: it.credit) }
+                history.recordCredit(shell.studentLabel, shell.creditToman)
                 saveProfileToHistory()
             } catch (e: CancellationException) {
                 throw e

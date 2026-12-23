@@ -153,3 +153,7 @@ val lane_dark_surfaceContainerLow = Color(0xFF121A33)
 val lane_dark_surfaceContainer = Color(0xFF161F3B)
 val lane_dark_surfaceContainerHigh = Color(0xFF1D2746)
 val lane_dark_surfaceContainerHighest = Color(0xFF253052)
+
+/** Low-credit red: fixed on purpose, so it looks the same in every theme. */
+val LowCreditRed = androidx.compose.ui.graphics.Color(0xFFC62828)
+val OnLowCreditRed = androidx.compose.ui.graphics.Color.White
