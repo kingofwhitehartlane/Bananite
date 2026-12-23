@@ -22,17 +22,20 @@ internal object NotificationDriver {
      */
     suspend fun drive(ctx: Context, hosted: Boolean, showOngoing: Boolean = true) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        // "Mute all": no result notification. The foreground service still has to keep its
-        // (silent) running notification, because Android requires one.
-        val muted = BananiteApp.instance.userPrefs.muteAll.first()
-        val drawOngoing = showOngoing && (hosted || !muted)
+        // "Mute all" is read each time, so flipping it in the middle of a session takes effect.
+        // The foreground service keeps its running notification: Android requires one.
+        val prefs = BananiteApp.instance.userPrefs
+        val muteAll = prefs.muteAll
+        suspend fun canDrawOngoing() = showOngoing && (hosted || !muteAll.first())
         coroutineScope {
             // Repaint once a second: moves the progress bar and the "next check in" text.
             val heartbeat = launch {
-                while (drawOngoing) {
+                while (showOngoing) {
                     delay(1_000)
                     val s = AutoSearchBridge.snapshot.value
-                    if (s.phase.isOngoing) nm.notify(LiveNotifications.LIVE_ID, LiveNotifications.buildLive(ctx, s, hosted))
+                    if (!s.phase.isOngoing) continue
+                    if (canDrawOngoing()) nm.notify(LiveNotifications.LIVE_ID, LiveNotifications.buildLive(ctx, s, hosted))
+                    else nm.cancel(LiveNotifications.LIVE_ID)
                 }
             }
             // Important transitions are drawn immediately.
@@ -43,11 +46,13 @@ internal object NotificationDriver {
                 when {
                     s.phase == Phase.IDLE -> true
                     s.phase.isTerminal -> {
-                        if (!muted) nm.notify(LiveNotifications.RESULT_ID, LiveNotifications.buildResult(ctx, s))
+                        val allowed = !muteAll.first() ||
+                            (s.phase == Phase.SUCCESS && prefs.notifyPurchaseWhenMuted.first())
+                        if (allowed) nm.notify(LiveNotifications.RESULT_ID, LiveNotifications.buildResult(ctx, s))
                         true
                     }
                     else -> {
-                        if (drawOngoing && s.phase == Phase.BUYING) {
+                        if (s.phase == Phase.BUYING && canDrawOngoing()) {
                             nm.notify(LiveNotifications.LIVE_ID, LiveNotifications.buildLive(ctx, s, hosted))
                         }
                         false

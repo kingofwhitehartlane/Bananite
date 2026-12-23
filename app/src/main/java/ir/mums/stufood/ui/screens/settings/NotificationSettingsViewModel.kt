@@ -29,12 +29,18 @@ class NotificationSettingsViewModel(
     // ---- Mute ----
     val muteAll: StateFlow<Boolean> =
         prefs.muteAll.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val notifyPurchaseWhenMuted: StateFlow<Boolean> =
+        prefs.notifyPurchaseWhenMuted.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val remindersMutedUntil: StateFlow<Long> =
         prefs.remindersMutedUntil.stateIn(viewModelScope, SharingStarted.Eagerly, 0L)
     val disableAllAnimations: StateFlow<Boolean> =
         prefs.disableAllAnimations.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     fun setMuteAll(on: Boolean) { viewModelScope.launch { prefs.saveMuteAll(on) } }
+
+    fun setNotifyPurchaseWhenMuted(on: Boolean) {
+        viewModelScope.launch { prefs.saveNotifyPurchaseWhenMuted(on) }
+    }
 
     /** [amount] 0 = unmute. Counted from now, in [unit]s. */
     fun muteReminders(amount: Int, unit: MuteUnit) {

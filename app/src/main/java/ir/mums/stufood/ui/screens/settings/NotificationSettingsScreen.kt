@@ -103,10 +103,6 @@ fun NotificationSettingsScreen(
     scrollToBuyFood: Boolean = false,
     vm: NotificationSettingsViewModel = viewModel()
 ) {
-    val context = LocalContext.current
-    val background by vm.runInBackground.collectAsState()
-    val liveSaved by vm.liveNotifications.collectAsState()
-    val sound by vm.foodFoundSound.collectAsState()
     val weekEnabled by vm.weekReminderEnabled.collectAsState()
     val weekDay by vm.weekReminderDay.collectAsState()
     val weekHour by vm.weekReminderHour.collectAsState()
@@ -133,12 +129,7 @@ fun NotificationSettingsScreen(
         }
     }
 
-    val liveSupport = vm.liveSupport
-    val live = liveSaved && liveSupport.supported
-
-    val now = remember(weekMutedUntil, weekDay, weekHour, weekMinute) {
-        System.currentTimeMillis()
-    }
+    val now = rememberNow()
 
     val reminderMuted = weekEnabled && weekMutedUntil > now
 
@@ -193,17 +184,8 @@ fun NotificationSettingsScreen(
             MuteCard(vm = vm, muteAll = muteAll, animate = animate, haptic = haptic)
 
             // ---- Section: Weekly reservation ----
-            Text(
-                "Weekly reservation",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp)
-            )
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
+            SectionHeader("Weekly reservation")
+            SettingsCard {
                 ToggleRow(
                     icon = Icons.Default.EventAvailable,
                     title = "Reservation reminder",
@@ -280,17 +262,8 @@ fun NotificationSettingsScreen(
             DailyRemindersSection(vm = vm, animate = animate, haptic = haptic, setup = setup)
 
             // ---- Section: Credit ----
-            Text(
-                "Credit",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp)
-            )
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
+            SectionHeader("Credit")
+            SettingsCard {
                 ToggleRow(
                     icon = Icons.Default.CreditCard,
                     title = "Low credit alert",
@@ -310,93 +283,8 @@ fun NotificationSettingsScreen(
                 }
             }
 
-            // ---- Section: Buy food ----
-            Text(
-                "Buy food",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp)
-            )
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                // 1) Run in the background
-                ToggleRow(
-                    icon = Icons.Default.Autorenew,
-                    title = "Run in the background",
-                    subtitle = "Keep auto-search running when the screen is off or you switch to another app.",
-                    checked = background,
-                    onCheckedChange = { on ->
-                        haptic(HapticType.TICK)
-                        vm.setRunInBackground(on)
-                        if (on) setup.run(background = true, live = false)
-                    }
-                )
-                if (background) {
-                    if (!setup.batteryUnrestricted) {
-                        StatusLine("Battery is restricted, so the phone may pause searches.", "Fix") {
-                            setup.run(background = true, live = false)
-                        }
-                    }
-                    if (!setup.notificationsGranted) {
-                        StatusLine("Notification permission is off, so the \"running\" notification is hidden.", "Allow") {
-                            setup.run(background = true, live = false)
-                        }
-                    }
-                }
-                Divider()
-
-                // 2) Live notifications (greyed out where the phone can't do it)
-                ToggleRow(
-                    icon = Icons.Default.NotificationsActive,
-                    title = "Live notifications",
-                    subtitle = "A live status with a timer and a Stop button on the lock screen, status bar " +
-                        "and Now Bar (Android 16+).",
-                    checked = live,
-                    enabled = liveSupport.supported,
-                    onCheckedChange = { on ->
-                        haptic(HapticType.TICK)
-                        vm.setLiveNotifications(on)
-                        if (on) setup.run(background = false, live = true)
-                    }
-                )
-                if (!liveSupport.supported) {
-                    InfoLine(liveSupport.reason.orEmpty())
-                } else {
-                    if (live) LiveStatus(setup)
-                    if (LiveSupport.isSamsung()) {
-                        InfoLine("Samsung: if it doesn't appear in the Now Bar, turn on \"Live notifications for all apps\" in Developer options.")
-                        TextButton(
-                            onClick = { haptic(HapticType.CLICK); AppLinks.open(context, AppLinks.LIVE_NOTIFICATIONS_GUIDE) },
-                            modifier = Modifier.padding(start = 48.dp)
-                        ) { Text("Step-by-step guide") }
-                    }
-                }
-                Divider()
-
-                // 3) Food found sound
-                ToggleRow(
-                    icon = Icons.Default.Notifications,
-                    title = "Food found sound",
-                    subtitle = "Play your phone's notification sound when a new food shows up. " +
-                        "Turning it off mutes only this sound, nothing else in the app.",
-                    checked = sound,
-                    onCheckedChange = { on ->
-                        haptic(HapticType.TICK)
-                        vm.setFoodFoundSound(on)
-                    }
-                )
-            }
-            Text(
-                if (muteAll) "Mute all is on: no food found or purchase notifications. The food found sound still follows its switch."
-                else "Unless you mute all, Bananite sends a normal notification when a food is found " +
-                    "or a purchase finishes. With both switches off, auto-search needs the screen on.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
+            // ---- Section: Buy food (keep last: scrollToBuyFood scrolls to the end) ----
+            BuyFoodSection(vm = vm, muteAll = muteAll, haptic = haptic, setup = setup)
         }
     }
 
@@ -418,6 +306,131 @@ fun NotificationSettingsScreen(
     }
 }
 
+/** Background running, live notifications and the food found sound. */
+@Composable
+private fun BuyFoodSection(
+    vm: NotificationSettingsViewModel,
+    muteAll: Boolean,
+    haptic: (HapticType) -> Unit,
+    setup: NotificationSetup
+) {
+    val context = LocalContext.current
+    val background by vm.runInBackground.collectAsState()
+    val liveSaved by vm.liveNotifications.collectAsState()
+    val sound by vm.foodFoundSound.collectAsState()
+    val liveSupport = vm.liveSupport
+    val live = liveSaved && liveSupport.supported
+    val purchaseWhenMuted by vm.notifyPurchaseWhenMuted.collectAsState()
+
+    SectionHeader("Buy food")
+    SettingsCard {
+        // 1) Run in the background
+        ToggleRow(
+            icon = Icons.Default.Autorenew,
+            title = "Run in the background",
+            subtitle = "Keep auto-search running when the screen is off or you switch to another app.",
+            checked = background,
+            onCheckedChange = { on ->
+                haptic(HapticType.TICK)
+                vm.setRunInBackground(on)
+                if (on) setup.run(background = true, live = false)
+            }
+        )
+        if (background) {
+            if (!setup.batteryUnrestricted) {
+                StatusLine("Battery is restricted, so the phone may pause searches.", "Fix") {
+                    setup.run(background = true, live = false)
+                }
+            }
+            if (!setup.notificationsGranted) {
+                StatusLine("Notification permission is off, so the \"running\" notification is hidden.", "Allow") {
+                    setup.run(background = true, live = false)
+                }
+            }
+        }
+        Divider()
+
+        // 2) Live notifications (greyed out where the phone can't do it)
+        ToggleRow(
+            icon = Icons.Default.NotificationsActive,
+            title = "Live notifications",
+            subtitle = "A live status with a timer and a Stop button on the lock screen, status bar " +
+                "and Now Bar (Android 16+).",
+            checked = live,
+            enabled = liveSupport.supported,
+            onCheckedChange = { on ->
+                haptic(HapticType.TICK)
+                vm.setLiveNotifications(on)
+                if (on) setup.run(background = false, live = true)
+            }
+        )
+        if (!liveSupport.supported) {
+            InfoLine(liveSupport.reason.orEmpty())
+        } else {
+            if (live) LiveStatus(setup)
+            if (LiveSupport.isSamsung()) {
+                InfoLine("Samsung: if it doesn't appear in the Now Bar, turn on \"Live notifications for all apps\" in Developer options.")
+                TextButton(
+                    onClick = { haptic(HapticType.CLICK); AppLinks.open(context, AppLinks.LIVE_NOTIFICATIONS_GUIDE) },
+                    modifier = Modifier.padding(start = 48.dp)
+                ) { Text("Step-by-step guide") }
+            }
+        }
+        Divider()
+
+        // 3) Food found sound
+        ToggleRow(
+            icon = Icons.Default.Notifications,
+            title = "Food found sound",
+            subtitle = "Play your phone's notification sound when a new food shows up. " +
+                "Turning it off mutes only this sound, nothing else in the app.",
+            checked = sound,
+            onCheckedChange = { on ->
+                haptic(HapticType.TICK)
+                vm.setFoodFoundSound(on)
+            }
+        )
+
+        // 4) The one exception to "Mute all", so it is only offered while that is on.
+        if (muteAll) {
+            Divider()
+            ToggleRow(
+                icon = Icons.Default.ShoppingCart,
+                title = "Still notify successful purchases",
+                subtitle = "Get a notification when auto-search buys a food, even with everything else muted.",
+                checked = purchaseWhenMuted,
+                onCheckedChange = { on ->
+                    haptic(HapticType.TICK)
+                    vm.setNotifyPurchaseWhenMuted(on)
+                    if (on) setup.run(background = false, live = false)
+                }
+            )
+        }
+    }
+    Text(
+        if (muteAll && purchaseWhenMuted) "Mute all is on: only successful purchases notify you. The food found sound still follows its switch."
+        else if (muteAll) "Mute all is on: no food found or purchase notifications. The food found sound still follows its switch."
+        else "Unless you mute all, Bananite sends a normal notification when a food is found " +
+            "or a purchase finishes. With both switches off, auto-search needs the screen on.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp)
+    )
+}
+
+/** Current time, refreshed every few seconds so that "Muted" labels expire on an open screen. */
+@Composable
+private fun rememberNow(): Long {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(10_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    return now
+}
+
 @Composable
 private fun MuteCard(
     vm: NotificationSettingsViewModel,
@@ -426,18 +439,14 @@ private fun MuteCard(
     haptic: (HapticType) -> Unit
 ) {
     val mutedUntil by vm.remindersMutedUntil.collectAsState()
-    val muted = mutedUntil > System.currentTimeMillis()
+    val muted = mutedUntil > rememberNow()
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
+    SettingsCard {
         ToggleRow(
             icon = Icons.Default.NotificationsOff,
             title = "Mute all notifications",
-            subtitle = "No reminders, alerts or results. Run in the background and the food found sound " +
-                "keep working, with a silent notification while auto-search runs.",
+            subtitle = "No reminders, alerts or results (Buy food has an exception for purchases). " +
+                "Run in the background and the food found sound keep working, with a silent notification while auto-search runs.",
             checked = muteAll,
             onCheckedChange = { haptic(HapticType.TICK); vm.setMuteAll(it) }
         )
@@ -545,11 +554,7 @@ private fun WeekendCard(vm: NotificationSettingsViewModel, haptic: (HapticType) 
     val aheadOn by vm.aheadReminderEnabled.collectAsState()
     val weekend by vm.excludeWeekend.collectAsState()
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
+    SettingsCard {
         ToggleRow(
             icon = Icons.Default.EventBusy,
             title = "Exclude weekends",
@@ -559,6 +564,26 @@ private fun WeekendCard(vm: NotificationSettingsViewModel, haptic: (HapticType) 
             onCheckedChange = { haptic(HapticType.TICK); vm.setExcludeWeekend(it) }
         )
     }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp)
+    )
+}
+
+@Composable
+private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        content = content
+    )
 }
 
 @Composable
@@ -689,19 +714,13 @@ private fun DailyRemindersSection(
     val nightMutes = DailyReminderKind.NIGHT.associateWith { vm.dailyMutedUntil.getValue(it).collectAsState().value }
     val dayMutes = DailyReminderKind.DAY.associateWith { vm.dailyMutedUntil.getValue(it).collectAsState().value }
 
-    Text(
-        "Daily food reminders",
-        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp)
-    )
+    val clock = rememberNow()
+    val today = remember(nightMutes, dayMutes, clock) { DailyReminders.now() }
+
+    SectionHeader("Daily food reminders")
 
     // ---- Night before ----
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
+    SettingsCard {
         ToggleRow(
             icon = Icons.Default.NightsStay,
             title = "Night-before reminder",
@@ -721,7 +740,7 @@ private fun DailyRemindersSection(
         Divider()
         Expandable(
             title = "More options",
-            note = "Muted".takeIf { nightMutes.any { (kind, until) -> DailyReminders.daysLeft(kind, until) > 0 } },
+            note = "Muted".takeIf { nightMutes.any { (kind, until) -> DailyReminders.daysLeft(kind, until, today) > 0 } },
             animate = animate,
             haptic = haptic
         ) {
@@ -754,11 +773,7 @@ private fun DailyRemindersSection(
     }
 
     // ---- On the day ----
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
+    SettingsCard {
         ToggleRow(
             icon = Icons.Default.WbSunny,
             title = "On-the-day reminder",
@@ -777,8 +792,7 @@ private fun DailyRemindersSection(
             DailyReminderKind.DAY_RESERVED.takeIf { DailyReminders.isOverrideUpcoming(it, onceReserved) }
         ).filterNot { kind ->
             val day = LocalDate.ofEpochDay(if (kind.buy) onceBuy else onceReserved)
-            val fires = day.atTime(kind.fireTime).atZone(ZoneId.of("Asia/Tehran")).toInstant().toEpochMilli()
-            muteAll || fires < allMutedUntil
+            muteAll || DailyReminders.fireMillis(kind, day) < allMutedUntil
         }
         if (onceKinds.isNotEmpty()) {
             onceKinds.forEach { kind ->
@@ -798,7 +812,7 @@ private fun DailyRemindersSection(
         Divider()
         Expandable(
             title = "More options",
-            note = "Muted".takeIf { dayMutes.any { (kind, until) -> DailyReminders.daysLeft(kind, until) > 0 } },
+            note = "Muted".takeIf { dayMutes.any { (kind, until) -> DailyReminders.daysLeft(kind, until, today) > 0 } },
             animate = animate,
             haptic = haptic
         ) {
@@ -831,17 +845,8 @@ private fun DailyRemindersSection(
     }
 
     // ---- Reserve ahead (2 days before an unreserved day) ----
-    Text(
-        "Reserve ahead",
-        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp)
-    )
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
+    SectionHeader("Reserve ahead")
+    SettingsCard {
         ToggleRow(
             icon = Icons.Default.EventAvailable,
             title = "Reserve-ahead reminder",
@@ -875,7 +880,8 @@ private fun MuteBlock(
     haptic: (HapticType) -> Unit
 ) {
     var weeks by rememberSaveable(kinds) { mutableStateOf(false) }
-    val now = remember(mutedUntil) { DailyReminders.now() }
+    val clock = rememberNow()
+    val now = remember(mutedUntil, clock) { DailyReminders.now() }
     val left = kinds.associateWith { DailyReminders.daysLeft(it, mutedUntil[it] ?: 0L, now) }
     val anyMuted = left.values.any { it > 0 }
 

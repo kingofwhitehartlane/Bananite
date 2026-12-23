@@ -209,7 +209,7 @@ object DailyReminders {
     fun isOverrideUpcoming(kind: DailyReminderKind, epochDay: Long, now: ZonedDateTime = now()): Boolean =
         epochDay > 0 && fireMillis(kind, LocalDate.ofEpochDay(epochDay)) > now.toInstant().toEpochMilli()
 
-    private fun fireMillis(kind: DailyReminderKind, date: LocalDate): Long =
+    internal fun fireMillis(kind: DailyReminderKind, date: LocalDate): Long =
         date.atTime(kind.fireTime).atZone(TEHRAN).toInstant().toEpochMilli()
 
     private fun arm(ctx: Context, slot: ReminderSlot, on: Boolean) {

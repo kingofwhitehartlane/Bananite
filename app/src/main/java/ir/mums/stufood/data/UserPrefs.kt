@@ -86,7 +86,7 @@ class UserPrefs(private val context: Context) {
                 FOOD_FOUND_SOUND, WEEK_REMINDER_ENABLED, WEEK_REMINDER_DAY, WEEK_REMINDER_HOUR,
                 WEEK_REMINDER_MINUTE, NIGHT_REMINDER_ENABLED, NIGHT_REMINDER_BUY, NIGHT_REMINDER_RESERVED,
                 DAY_REMINDER_ENABLED, DAY_REMINDER_BUY, DAY_REMINDER_RESERVED, EXCLUDE_WEEKEND,
-                AHEAD_REMINDER_ENABLED, LOW_CREDIT_ENABLED, MUTE_ALL
+                AHEAD_REMINDER_ENABLED, LOW_CREDIT_ENABLED, MUTE_ALL, NOTIFY_PURCHASE_WHEN_MUTED
             ).associateBy { it.name }
         }
 
@@ -155,6 +155,8 @@ class UserPrefs(private val context: Context) {
         // Notifications -> Mute all, and the timed "Mute reminders" (epoch ms, absent = not muted).
         private val MUTE_ALL = booleanPreferencesKey("mute_all_notifications")
         private val REMINDERS_MUTED_UNTIL = longPreferencesKey("all_reminders_muted_until")
+        // Buy food -> exception to Mute all for successful purchases. Default OFF.
+        private val NOTIFY_PURCHASE_WHEN_MUTED = booleanPreferencesKey("notify_purchase_when_muted")
 
         // Notifications -> Low credit. Default ON.
         private val LOW_CREDIT_ENABLED = booleanPreferencesKey("low_credit_enabled")
@@ -220,8 +222,11 @@ class UserPrefs(private val context: Context) {
     /** Play the phone's notification sound when a new food shows up (default ON, like before). */
     val foodFoundSound: Flow<Boolean> = context.uiDataStore.data.map { it.safe(FOOD_FOUND_SOUND) ?: true }
 
-    /** Silences every notification the app sends, and the food-found sound (default OFF). */
+    /** Silences reminders, alerts and results. The food found sound has its own switch (default OFF). */
     val muteAll: Flow<Boolean> = context.uiDataStore.data.map { it.safe(MUTE_ALL) ?: false }
+    /** While "Mute all" is on, still post the notification of a successful purchase (default OFF). */
+    val notifyPurchaseWhenMuted: Flow<Boolean> =
+        context.uiDataStore.data.map { it.safe(NOTIFY_PURCHASE_WHEN_MUTED) ?: false }
     /** Weekly, daily and reserve-ahead reminders are muted until this epoch ms. 0 = not muted. */
     val remindersMutedUntil: Flow<Long> =
         context.uiDataStore.data.map { it.safe(REMINDERS_MUTED_UNTIL) ?: 0L }
@@ -231,6 +236,9 @@ class UserPrefs(private val context: Context) {
         muteAll.first() || atMillis < remindersMutedUntil.first()
 
     suspend fun saveMuteAll(on: Boolean) { context.uiDataStore.edit { it[MUTE_ALL] = on } }
+    suspend fun saveNotifyPurchaseWhenMuted(on: Boolean) {
+        context.uiDataStore.edit { it[NOTIFY_PURCHASE_WHEN_MUTED] = on }
+    }
     suspend fun saveRemindersMutedUntil(millis: Long) {
         context.uiDataStore.edit {
             if (millis > 0) it[REMINDERS_MUTED_UNTIL] = millis
@@ -446,6 +454,7 @@ class UserPrefs(private val context: Context) {
             prefs.remove(WEEK_REMINDER_MUTED_UNTIL)
             prefs.remove(LOW_CREDIT_ENABLED)
             prefs.remove(MUTE_ALL)
+            prefs.remove(NOTIFY_PURCHASE_WHEN_MUTED)
             prefs.remove(REMINDERS_MUTED_UNTIL)
             DAILY_REMINDER_KEYS.forEach { prefs.remove(it) }
             // Intentionally NOT removing HAPTIC_ENABLED so the master switch remains accessible
@@ -488,6 +497,7 @@ class UserPrefs(private val context: Context) {
             prefs.remove(WEEK_REMINDER_MUTED_UNTIL)
             prefs.remove(LOW_CREDIT_ENABLED)
             prefs.remove(MUTE_ALL)
+            prefs.remove(NOTIFY_PURCHASE_WHEN_MUTED)
             prefs.remove(REMINDERS_MUTED_UNTIL)
             DAILY_REMINDER_KEYS.forEach { prefs.remove(it) }
         }
@@ -543,8 +553,9 @@ class UserPrefs(private val context: Context) {
     val notificationSettingsAreDefault: Flow<Boolean> = context.uiDataStore.data.map { p ->
         val today = DailyReminders.now().toLocalDate()
         p.isAt(LOW_CREDIT_ENABLED, true) && p.isAt(MUTE_ALL, false) &&
+            p.isAt(NOTIFY_PURCHASE_WHEN_MUTED, false) &&
             (p.safe(REMINDERS_MUTED_UNTIL) ?: 0L) <= System.currentTimeMillis() &&
-        p.isAt(RUN_IN_BACKGROUND, false) && p.isAt(LIVE_NOTIFICATIONS, false) &&
+            p.isAt(RUN_IN_BACKGROUND, false) && p.isAt(LIVE_NOTIFICATIONS, false) &&
             p.isAt(FOOD_FOUND_SOUND, true) &&
             p.isAt(WEEK_REMINDER_ENABLED, true) &&
             p.isAt(WEEK_REMINDER_DAY, DEFAULT_WEEK_REMINDER_DAY) &&

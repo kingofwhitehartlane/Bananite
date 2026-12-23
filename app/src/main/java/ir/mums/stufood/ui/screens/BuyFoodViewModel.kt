@@ -184,9 +184,9 @@ class BuyFoodViewModel(
         prefs.runInBackground.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val liveNotifications: StateFlow<Boolean> =
         prefs.liveNotifications.stateIn(viewModelScope, SharingStarted.Eagerly, false)
-    /** Settings > Notifications > "Food found sound". Default ON (same as before). Mutes only that sound. */
     val muteAll: StateFlow<Boolean> =
         prefs.muteAll.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** Settings > Notifications > "Food found sound". Default ON (same as before). Mutes only that sound. */
     val foodFoundSound: StateFlow<Boolean> =
         prefs.foodFoundSound.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     /** true until DataStore says otherwise, so the first-time popup can't flash by mistake. */

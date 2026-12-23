@@ -96,6 +96,8 @@ object LowCreditReminder {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
+            // Every fresh balance re-posts this; don't alert again while it is still showing.
+            .setOnlyAlertOnce(true)
             .addAction(0, "Open Stufood", site)
 
         ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let { launch ->
